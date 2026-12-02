@@ -10,11 +10,6 @@ import { toast } from 'react-toastify';
 
 const baseUrl = () => window.location.origin;
 
-const buildDynamicQr = (upiId, upiName) =>
-  upiId
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`upi://pay?pa=${upiId}&pn=${upiName || ''}&cu=INR`)}`
-    : null;
-
 const SuperAdminSalons = () => {
   const { getAllSalons, salons, updateSalonStatus, updateSalon, deleteSalon, getSalonById, loading } = useContext(SuperAdminContext);
   const [search, setSearch] = useState('');
@@ -25,12 +20,15 @@ const SuperAdminSalons = () => {
   const [editForm, setEditForm] = useState({});
   const [editLogoFile, setEditLogoFile] = useState(null);
   const [editLogoPreview, setEditLogoPreview] = useState(null);
+  const [editQrFile, setEditQrFile] = useState(null);
+  const [editQrPreview, setEditQrPreview] = useState(null);
   const [editSaving, setEditSaving] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   const logoInputRef = useRef(null);
+  const qrInputRef = useRef(null);
 
   useEffect(() => {
     getAllSalons({ search, status: statusFilter });
@@ -72,6 +70,8 @@ const SuperAdminSalons = () => {
     });
     setEditLogoFile(null);
     setEditLogoPreview(salon.logo || null);
+    setEditQrFile(null);
+    setEditQrPreview(salon.upiQrCode || null);
   };
 
   const handleEditLogoChange = (e) => {
@@ -84,12 +84,25 @@ const SuperAdminSalons = () => {
     reader.readAsDataURL(file);
   };
 
+  const handleEditQrChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const allowed = ['image/png', 'image/jpeg', 'image/jpg'];
+    if (!allowed.includes(file.type)) { toast.error('QR image must be PNG, JPG or JPEG'); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error('QR image must be under 5MB'); return; }
+    setEditQrFile(file);
+    const reader = new FileReader();
+    reader.onload = () => setEditQrPreview(reader.result);
+    reader.readAsDataURL(file);
+  };
+
   const handleEditSave = async () => {
     if (!editForm.shopName) { toast.error('Salon name is required'); return; }
     setEditSaving(true);
     const fd = new FormData();
     Object.entries(editForm).forEach(([k, v]) => fd.append(k, v));
     if (editLogoFile) fd.append('logo', editLogoFile);
+    if (editQrFile) fd.append('qrCode', editQrFile);
     const result = await updateSalon(editSalon.shopId, fd);
     setEditSaving(false);
     if (result?.success) {
@@ -299,15 +312,14 @@ const SuperAdminSalons = () => {
                     {viewSalon.upiMobileNumber && <div className="flex justify-between"><span className="text-gray-500">Mobile</span><span className="font-medium text-gray-800">{viewSalon.upiMobileNumber}</span></div>}
                     {viewSalon.upiId && <div className="flex justify-between"><span className="text-gray-500">UPI ID</span><span className="font-mono font-medium text-gray-800">{viewSalon.upiId}</span></div>}
                     {viewSalon.bankName && <div className="flex justify-between"><span className="text-gray-500">Bank</span><span className="font-medium text-gray-800">{viewSalon.bankName}</span></div>}
-                    {viewSalon.upiId && (
+                    {viewSalon.upiQrCode && (
                       <div className="pt-2">
-                        <p className="text-xs text-gray-400 mb-1">Dynamic QR Code</p>
+                        <p className="text-xs text-gray-400 mb-1">QR Code Image</p>
                         <img
-                          src={buildDynamicQr(viewSalon.upiId, viewSalon.upiName)}
+                          src={viewSalon.upiQrCode}
                           alt="UPI QR"
                           className="w-28 h-28 rounded-lg border border-green-200 object-contain bg-white p-1"
                         />
-                        <p className="text-xs text-gray-400 mt-1">Amount set per booking</p>
                       </div>
                     )}
                   </div>
@@ -402,7 +414,7 @@ const SuperAdminSalons = () => {
                 {editForm.paymentIntegrationEnabled && (
                   <div className="space-y-3 pt-2 border-t border-gray-100">
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">UPI ID <span className="text-red-400">*</span> <span className="text-gray-400 font-normal">(used to generate QR)</span></label>
+                      <label className="block text-xs font-medium text-gray-600 mb-1">UPI ID</label>
                       <input className={inputCls} value={editForm.upiId} placeholder="yourname@bank" onChange={e => setEditForm(f => ({...f, upiId: e.target.value}))} />
                     </div>
                     <div>
@@ -417,23 +429,30 @@ const SuperAdminSalons = () => {
                       <label className="block text-xs font-medium text-gray-600 mb-1">Bank Name <span className="text-gray-400 font-normal">(internal)</span></label>
                       <input className={inputCls} value={editForm.bankName} placeholder="HDFC Bank" onChange={e => setEditForm(f => ({...f, bankName: e.target.value}))} />
                     </div>
-                    {editForm.upiId && (
-                      <div className="pt-1">
-                        <label className="block text-xs font-medium text-gray-600 mb-2">Dynamic QR Preview</label>
+                    <div className="pt-1">
+                      <label className="block text-xs font-medium text-gray-600 mb-2">
+                        UPI QR Code Image <span className="text-gray-400 font-normal">(PNG, JPG — customers scan this)</span>
+                      </label>
+                      <input ref={qrInputRef} type="file" accept="image/png,image/jpeg,image/jpg" onChange={handleEditQrChange} className="hidden" />
+                      {editQrPreview ? (
                         <div className="flex items-center gap-3">
-                          <img
-                            src={buildDynamicQr(editForm.upiId, editForm.upiName)}
-                            alt="UPI QR Preview"
-                            className="w-24 h-24 rounded-xl border border-gray-200 object-contain bg-white p-1 shadow-sm"
-                          />
-                          <div className="text-xs text-gray-500 space-y-0.5">
-                            <p><span className="text-gray-400">UPI ID:</span> <span className="font-mono">{editForm.upiId}</span></p>
-                            {editForm.upiName && <p><span className="text-gray-400">Name:</span> {editForm.upiName}</p>}
-                            <p className="text-blue-500 mt-1">Amount is set dynamically per booking</p>
+                          <img src={editQrPreview} alt="QR Preview" className="w-24 h-24 rounded-xl border border-gray-200 object-contain bg-white p-1 shadow-sm" />
+                          <div className="space-y-1.5">
+                            {editQrFile && <p className="text-xs text-primary">{editQrFile.name}</p>}
+                            <button type="button" onClick={() => qrInputRef.current?.click()}
+                              className="text-xs text-blue-500 hover:underline">Replace QR Image</button>
+                            <br />
+                            <button type="button" onClick={() => { setEditQrFile(null); setEditQrPreview(null); setEditForm(f => ({...f, upiQrCode: ''})); }}
+                              className="text-xs text-red-400 hover:underline">Remove QR Image</button>
                           </div>
                         </div>
-                      </div>
-                    )}
+                      ) : (
+                        <button type="button" onClick={() => qrInputRef.current?.click()}
+                          className="flex items-center gap-2 border-2 border-dashed border-gray-200 hover:border-primary rounded-xl px-4 py-3 text-sm text-gray-500 hover:text-primary transition-colors">
+                          <Upload size={16} /> Upload QR Code Image
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

@@ -52,6 +52,9 @@ import {
   createBroadcast,
   getBroadcastHistory,
   getBroadcastById,
+  saveManualContacts,
+  importContacts,
+  deleteSavedContact,
 } from '../controllers/broadcastController.js';
 import {
   getWhatsAppStatus,
@@ -163,6 +166,9 @@ salonAdminRouter.delete('/packages/:id', authSalonAdmin, deletePackage);
 
 /* ──────────── BROADCAST ──────────── */
 salonAdminRouter.get('/broadcast/contacts', authSalonAdmin, getBroadcastContacts);
+salonAdminRouter.post('/broadcast/contacts/manual', authSalonAdmin, saveManualContacts);
+salonAdminRouter.post('/broadcast/contacts/import', authSalonAdmin, importContacts);
+salonAdminRouter.delete('/broadcast/contacts/:phone', authSalonAdmin, deleteSavedContact);
 salonAdminRouter.get('/broadcast', authSalonAdmin, getBroadcastHistory);
 salonAdminRouter.get('/broadcast/:id', authSalonAdmin, getBroadcastById);
 salonAdminRouter.post('/broadcast', authSalonAdmin, upload.single('media'), createBroadcast);

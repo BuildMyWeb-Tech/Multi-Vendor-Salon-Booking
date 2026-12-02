@@ -4,10 +4,12 @@ import { SalonAdminContext } from '../../context/SalonAdminContext';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { toast } from 'react-toastify';
+import * as XLSX from 'xlsx';
 import {
   MessageCircle, Search, CheckSquare, Square, Users, Send,
   Image as ImageIcon, X, Clock, Eye, Loader2, Plus,
   CheckCheck, AlertCircle, SkipForward, CheckCircle2, WifiOff,
+  Upload, Trash2, FileSpreadsheet, UserPlus,
 } from 'lucide-react';
 
 // ── helpers ───────────────────────────────────────────────────────────────────
@@ -60,6 +62,12 @@ const liveStatusPill = (s) => {
 
 // ── sub-components ────────────────────────────────────────────────────────────
 
+const sourceBadge = (s) => {
+  if (s === 'manual') return <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-600">Manual</span>;
+  if (s === 'import') return <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-purple-100 text-purple-600">Import</span>;
+  return <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-500">Customer</span>;
+};
+
 const ContactRow = ({ contact, checked, onToggle }) => (
   <label className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-0 select-none">
     <button type="button" onClick={onToggle} className="flex-shrink-0 text-primary">
@@ -71,7 +79,10 @@ const ContactRow = ({ contact, checked, onToggle }) => (
       </span>
     </div>
     <div className="flex-1 min-w-0">
-      <p className="text-sm font-medium text-gray-800 truncate">{contact.name || '—'}</p>
+      <div className="flex items-center gap-1.5">
+        <p className="text-sm font-medium text-gray-800 truncate">{contact.name || '—'}</p>
+        {sourceBadge(contact.source)}
+      </div>
       <p className="text-xs text-gray-400">{contact.phone}</p>
     </div>
   </label>
@@ -164,6 +175,19 @@ const Broadcast = () => {
   const [detail, setDetail]                   = useState(null);
   const [detailLoading, setDetailLoading]     = useState(false);
 
+  // manage contacts
+  const [contactsTab, setContactsTab]         = useState('manual'); // 'manual' | 'import'
+  const [manualName, setManualName]           = useState('');
+  const [manualPhone, setManualPhone]         = useState('');
+  const [manualList, setManualList]           = useState([]);
+  const [manualSaving, setManualSaving]       = useState(false);
+  const [importRows, setImportRows]           = useState([]);
+  const [importCols, setImportCols]           = useState([]);
+  const [nameCol, setNameCol]                 = useState('');
+  const [phoneCol, setPhoneCol]               = useState('');
+  const [importSaving, setImportSaving]       = useState(false);
+  const importFileRef                         = useRef(null);
+
   const fetchWaStatus = useCallback(async () => {
     try {
       const { data } = await axios.get(`${backendUrl}/api/salon-admin/whatsapp/status`, { headers: { satoken: saAdminToken } });
@@ -225,6 +249,93 @@ const Broadcast = () => {
       if (data.success) setBroadcasts(data.broadcasts);
     } catch (e) { /* ignore */ }
     finally { setHistoryLoading(false); }
+  };
+
+  // ── Manage contacts handlers ──────────────────────────────────────────────
+
+  const addToManualList = () => {
+    const phone = manualPhone.trim();
+    if (!phone) { toast.warning('Enter a phone number'); return; }
+    if (manualList.some((c) => c.phone === phone)) { toast.warning('Already in list'); return; }
+    setManualList((prev) => [...prev, { name: manualName.trim(), phone }]);
+    setManualName(''); setManualPhone('');
+  };
+
+  const saveManualContactsToDb = async () => {
+    if (!manualList.length) { toast.warning('Add at least one contact first'); return; }
+    setManualSaving(true);
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/salon-admin/broadcast/contacts/manual`,
+        { contacts: manualList },
+        { headers: hdrs() }
+      );
+      if (data.success) {
+        toast.success(`Saved ${data.saved} contact${data.saved !== 1 ? 's' : ''}${data.skipped ? `, skipped ${data.skipped}` : ''}`);
+        setManualList([]);
+        loadContacts();
+      } else toast.error(data.message);
+    } catch { toast.error('Failed to save contacts'); }
+    finally { setManualSaving(false); }
+  };
+
+  const handleImportFile = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const wb = XLSX.read(ev.target.result, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+        if (!rows.length) { toast.error('File is empty or unreadable'); return; }
+        const cols = Object.keys(rows[0]);
+        setImportCols(cols);
+        setImportRows(rows);
+        // auto-detect columns
+        const nameGuess = cols.find((c) => /name/i.test(c)) || '';
+        const phoneGuess = cols.find((c) => /mobile|phone|number|contact/i.test(c)) || '';
+        setNameCol(nameGuess);
+        setPhoneCol(phoneGuess);
+      } catch { toast.error('Could not parse file'); }
+    };
+    reader.readAsArrayBuffer(file);
+    if (importFileRef.current) importFileRef.current.value = '';
+  };
+
+  const saveImportedContacts = async () => {
+    if (!importRows.length) { toast.warning('No rows to import'); return; }
+    if (!phoneCol) { toast.warning('Select the Phone column'); return; }
+    const contacts = importRows.map((r) => ({
+      name: nameCol ? String(r[nameCol] || '').trim() : '',
+      phone: String(r[phoneCol] || '').trim(),
+    })).filter((c) => c.phone);
+    if (!contacts.length) { toast.warning('No valid phone numbers found'); return; }
+    setImportSaving(true);
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/salon-admin/broadcast/contacts/import`,
+        { contacts },
+        { headers: hdrs() }
+      );
+      if (data.success) {
+        toast.success(`Saved ${data.saved}${data.duplicates ? `, ${data.duplicates} duplicates skipped` : ''}`);
+        setImportRows([]); setImportCols([]); setNameCol(''); setPhoneCol('');
+        loadContacts();
+      } else toast.error(data.message);
+    } catch { toast.error('Failed to import contacts'); }
+    finally { setImportSaving(false); }
+  };
+
+  const deleteContact = async (phone) => {
+    try {
+      await axios.delete(
+        `${backendUrl}/api/salon-admin/broadcast/contacts/${encodeURIComponent(phone)}`,
+        { headers: hdrs() }
+      );
+      setContacts((prev) => prev.filter((c) => c.phone !== phone));
+      setSelected((prev) => { const n = new Set(prev); n.delete(phone); return n; });
+    } catch { toast.error('Failed to delete contact'); }
   };
 
   const filteredContacts = contacts.filter(
@@ -327,6 +438,12 @@ const Broadcast = () => {
             className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-all ${view === 'history' ? 'bg-primary text-white shadow-sm' : 'border border-gray-200 text-gray-600 hover:bg-gray-50'}`}
           >
             <Clock size={14} /> History
+          </button>
+          <button
+            onClick={() => setView('contacts')}
+            className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-all ${view === 'contacts' ? 'bg-primary text-white shadow-sm' : 'border border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+          >
+            <Users size={14} /> Manage Contacts
           </button>
         </div>
       </div>
@@ -524,6 +641,207 @@ const Broadcast = () => {
                     : <><Send size={15} /> Send via WhatsApp</>}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Manage Contacts ──────────────────────────────────────────────── */}
+      {view === 'contacts' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+          {/* Left: Add contacts */}
+          <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden flex flex-col">
+            {/* Sub-tabs */}
+            <div className="flex border-b border-gray-100">
+              <button
+                onClick={() => setContactsTab('manual')}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-3 text-sm font-medium transition-all ${contactsTab === 'manual' ? 'bg-primary/5 text-primary border-b-2 border-primary' : 'text-gray-500 hover:text-gray-700'}`}
+              >
+                <UserPlus size={14} /> Add Manually
+              </button>
+              <button
+                onClick={() => setContactsTab('import')}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-3 text-sm font-medium transition-all ${contactsTab === 'import' ? 'bg-primary/5 text-primary border-b-2 border-primary' : 'text-gray-500 hover:text-gray-700'}`}
+              >
+                <FileSpreadsheet size={14} /> Import Excel/CSV
+              </button>
+            </div>
+
+            {/* Manual entry */}
+            {contactsTab === 'manual' && (
+              <div className="p-5 flex flex-col gap-4 flex-1">
+                <div className="flex flex-col gap-3">
+                  <input
+                    value={manualName}
+                    onChange={(e) => setManualName(e.target.value)}
+                    placeholder="Name (optional)"
+                    className="border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-primary/50"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      value={manualPhone}
+                      onChange={(e) => setManualPhone(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && addToManualList()}
+                      placeholder="Mobile number (e.g. 9876543210)"
+                      className="flex-1 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-primary/50"
+                    />
+                    <button
+                      onClick={addToManualList}
+                      className="flex items-center gap-1.5 bg-primary/10 text-primary font-semibold px-4 py-2.5 rounded-xl hover:bg-primary/20 text-sm transition-colors"
+                    >
+                      <Plus size={15} /> Add
+                    </button>
+                  </div>
+                </div>
+
+                {manualList.length > 0 && (
+                  <div className="flex-1 border border-gray-100 rounded-xl overflow-hidden">
+                    <div className="bg-gray-50 px-4 py-2 text-xs font-semibold text-gray-500 border-b border-gray-100">
+                      {manualList.length} contact{manualList.length !== 1 ? 's' : ''} to save
+                    </div>
+                    <div className="max-h-48 overflow-y-auto divide-y divide-gray-50">
+                      {manualList.map((c, i) => (
+                        <div key={i} className="flex items-center justify-between px-4 py-2.5">
+                          <div>
+                            <p className="text-sm font-medium text-gray-800">{c.name || '—'}</p>
+                            <p className="text-xs text-gray-400">{c.phone}</p>
+                          </div>
+                          <button onClick={() => setManualList((prev) => prev.filter((_, idx) => idx !== i))} className="text-gray-300 hover:text-red-400 p-1">
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {manualList.length > 0 && (
+                  <button
+                    onClick={saveManualContactsToDb}
+                    disabled={manualSaving}
+                    className="flex items-center justify-center gap-2 bg-primary text-white font-semibold px-5 py-2.5 rounded-xl hover:bg-primary/90 disabled:opacity-50 text-sm transition-colors"
+                  >
+                    {manualSaving ? <><Loader2 size={14} className="animate-spin" /> Saving…</> : `Save ${manualList.length} Contact${manualList.length !== 1 ? 's' : ''}`}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Import */}
+            {contactsTab === 'import' && (
+              <div className="p-5 flex flex-col gap-4 flex-1">
+                <input ref={importFileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleImportFile} />
+                <button
+                  onClick={() => importFileRef.current?.click()}
+                  className="flex items-center justify-center gap-2 border-2 border-dashed border-gray-200 hover:border-primary rounded-xl px-4 py-4 text-sm text-gray-500 hover:text-primary transition-colors w-full"
+                >
+                  <Upload size={16} /> Upload .xlsx / .xls / .csv
+                </button>
+
+                {importRows.length > 0 && (
+                  <>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-xs font-semibold text-gray-500 mb-1">Name column</p>
+                        <select
+                          value={nameCol}
+                          onChange={(e) => setNameCol(e.target.value)}
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary/50"
+                        >
+                          <option value="">— None —</option>
+                          {importCols.map((c) => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold text-gray-500 mb-1">Phone column *</p>
+                        <select
+                          value={phoneCol}
+                          onChange={(e) => setPhoneCol(e.target.value)}
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary/50"
+                        >
+                          <option value="">— Select —</option>
+                          {importCols.map((c) => <option key={c} value={c}>{c}</option>)}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="text-xs text-gray-400">{importRows.length} rows loaded</div>
+
+                    <div className="border border-gray-100 rounded-xl overflow-hidden">
+                      <div className="bg-gray-50 grid grid-cols-2 px-4 py-2 text-xs font-semibold text-gray-500 border-b border-gray-100">
+                        <span>Name</span><span>Phone</span>
+                      </div>
+                      <div className="max-h-44 overflow-y-auto divide-y divide-gray-50">
+                        {importRows.slice(0, 20).map((r, i) => (
+                          <div key={i} className="grid grid-cols-2 px-4 py-2 text-xs text-gray-700">
+                            <span className="truncate">{nameCol ? String(r[nameCol] || '') : '—'}</span>
+                            <span className="truncate">{phoneCol ? String(r[phoneCol] || '') : '—'}</span>
+                          </div>
+                        ))}
+                        {importRows.length > 20 && (
+                          <div className="px-4 py-2 text-xs text-gray-400 text-center">+{importRows.length - 20} more rows</div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        onClick={saveImportedContacts}
+                        disabled={importSaving || !phoneCol}
+                        className="flex-1 flex items-center justify-center gap-2 bg-primary text-white font-semibold px-5 py-2.5 rounded-xl hover:bg-primary/90 disabled:opacity-50 text-sm transition-colors"
+                      >
+                        {importSaving ? <><Loader2 size={14} className="animate-spin" /> Saving…</> : `Save ${importRows.length} Rows`}
+                      </button>
+                      <button
+                        onClick={() => { setImportRows([]); setImportCols([]); setNameCol(''); setPhoneCol(''); }}
+                        className="px-4 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-500 hover:bg-gray-50"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Saved contacts list */}
+          <div className="bg-white border border-gray-200 rounded-2xl overflow-hidden flex flex-col" style={{ maxHeight: '70vh' }}>
+            <div className="px-4 py-3 border-b border-gray-100 bg-gray-50/50 flex-shrink-0">
+              <p className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
+                <Users size={15} className="text-primary" /> All Contacts
+                {!contactsLoading && <span className="text-xs text-gray-400 font-normal">({contacts.length})</span>}
+              </p>
+            </div>
+            <div className="flex-1 overflow-y-auto divide-y divide-gray-50">
+              {contactsLoading ? (
+                <div className="flex items-center justify-center py-12"><Loader2 size={22} className="text-primary animate-spin" /></div>
+              ) : contacts.length === 0 ? (
+                <div className="text-center py-10 text-xs text-gray-400">No contacts yet</div>
+              ) : (
+                contacts.map((c) => (
+                  <div key={c.phone} className="flex items-center justify-between px-4 py-3 hover:bg-gray-50">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                        <span className="text-xs font-bold text-primary">{(c.name || c.phone).charAt(0).toUpperCase()}</span>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-sm font-medium text-gray-800 truncate">{c.name || '—'}</p>
+                          {sourceBadge(c.source)}
+                        </div>
+                        <p className="text-xs text-gray-400">{c.phone}</p>
+                      </div>
+                    </div>
+                    {(c.source === 'manual' || c.source === 'import') && (
+                      <button onClick={() => deleteContact(c.phone)} className="text-gray-300 hover:text-red-400 p-1.5 flex-shrink-0 transition-colors">
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>

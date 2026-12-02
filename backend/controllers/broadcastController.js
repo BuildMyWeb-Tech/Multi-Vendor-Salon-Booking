@@ -1,4 +1,5 @@
 import broadcastModel from '../models/broadcastModel.js';
+import broadcastContactModel from '../models/broadcastContactModel.js';
 import userModel from '../models/userModel.js';
 import appointmentModel from '../models/appointmentModel.js';
 import { v2 as cloudinary } from 'cloudinary';
@@ -31,12 +32,18 @@ export const getBroadcastContacts = async (req, res) => {
         .lean(),
     ]);
 
+    // Also fetch manually-saved contacts
+    const savedContacts = await broadcastContactModel
+      .find({ shopId })
+      .select('name phone source')
+      .lean();
+
     // 2. Merge into a map keyed by trimmed phone — users take priority over appointment data
     const phoneMap = new Map();
 
     for (const { name, phone } of users) {
       const p = normalizeIndianPhone(phone?.trim()) || phone?.trim();
-      if (p) phoneMap.set(p, { name: (name || '').trim(), phone: p });
+      if (p) phoneMap.set(p, { name: (name || '').trim(), phone: p, source: 'appointment' });
     }
 
     for (const { userData } of appts) {
@@ -48,7 +55,16 @@ export const getBroadcastContacts = async (req, res) => {
         const existing = phoneMap.get(p);
         if (!existing.name && apptName) existing.name = apptName;
       } else {
-        phoneMap.set(p, { name: apptName, phone: p });
+        phoneMap.set(p, { name: apptName, phone: p, source: 'appointment' });
+      }
+    }
+
+    // Saved (manual / import) contacts — don't overwrite appointment contacts
+    for (const { name, phone, source } of savedContacts) {
+      const p = normalizeIndianPhone(phone?.trim()) || phone?.trim();
+      if (!p) continue;
+      if (!phoneMap.has(p)) {
+        phoneMap.set(p, { name: (name || '').trim(), phone: p, source: source || 'manual' });
       }
     }
 
@@ -228,6 +244,73 @@ export const getBroadcastById = async (req, res) => {
         totalCount: recipients.length || broadcast.totalCount,
       },
     });
+  } catch (error) {
+    res.json({ success: false, message: error.message });
+  }
+};
+
+// ── POST /api/salon-admin/broadcast/contacts/manual ──────────────────────────
+// Upsert one or more manually-entered contacts for this salon.
+// Body: { contacts: [{ name, phone }, ...] }
+export const saveManualContacts = async (req, res) => {
+  try {
+    const { shopId } = req.salonAdmin;
+    const contacts = Array.isArray(req.body.contacts) ? req.body.contacts : [];
+    if (!contacts.length) return res.json({ success: false, message: 'No contacts provided.' });
+
+    let saved = 0, skipped = 0;
+    for (const c of contacts) {
+      const phone = normalizeIndianPhone((c.phone || '').trim()) || (c.phone || '').trim();
+      if (!phone) { skipped++; continue; }
+      const name = (c.name || '').trim();
+      await broadcastContactModel.findOneAndUpdate(
+        { shopId, phone },
+        { $set: { name, source: 'manual' } },
+        { upsert: true, new: true }
+      );
+      saved++;
+    }
+
+    res.json({ success: true, saved, skipped });
+  } catch (error) {
+    res.json({ success: false, message: error.message });
+  }
+};
+
+// ── POST /api/salon-admin/broadcast/contacts/import ──────────────────────────
+// Bulk import contacts parsed from CSV/Excel on the frontend.
+// Body: { contacts: [{ name, phone }, ...] }
+export const importContacts = async (req, res) => {
+  try {
+    const { shopId } = req.salonAdmin;
+    const contacts = Array.isArray(req.body.contacts) ? req.body.contacts : [];
+    if (!contacts.length) return res.json({ success: false, message: 'No contacts provided.' });
+
+    let saved = 0, skipped = 0, duplicates = 0;
+    for (const c of contacts) {
+      const phone = normalizeIndianPhone((c.phone || '').trim()) || (c.phone || '').trim();
+      if (!phone) { skipped++; continue; }
+      const name = (c.name || '').trim();
+      const existing = await broadcastContactModel.findOne({ shopId, phone });
+      if (existing) { duplicates++; continue; }
+      await broadcastContactModel.create({ shopId, name, phone, source: 'import' });
+      saved++;
+    }
+
+    res.json({ success: true, saved, skipped, duplicates });
+  } catch (error) {
+    res.json({ success: false, message: error.message });
+  }
+};
+
+// ── DELETE /api/salon-admin/broadcast/contacts/:phone ────────────────────────
+// Remove a manually-saved or imported contact (not appointment contacts).
+export const deleteSavedContact = async (req, res) => {
+  try {
+    const { shopId } = req.salonAdmin;
+    const phone = decodeURIComponent(req.params.phone);
+    await broadcastContactModel.findOneAndDelete({ shopId, phone });
+    res.json({ success: true });
   } catch (error) {
     res.json({ success: false, message: error.message });
   }

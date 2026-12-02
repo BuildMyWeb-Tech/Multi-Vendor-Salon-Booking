@@ -12,6 +12,7 @@ import productModel from '../models/productModel.js';
 import couponModel from '../models/couponModel.js';
 import packageModel from '../models/packageModel.js';
 import broadcastModel from '../models/broadcastModel.js';
+import broadcastContactModel from '../models/broadcastContactModel.js';
 import SlotSettings from '../models/SlotSettings.js';
 import BlockedDate from '../models/BlockedDate.js';
 import RecurringHoliday from '../models/RecurringHoliday.js';
@@ -357,6 +358,7 @@ export const deleteSalon = async (req, res) => {
       couponModel.deleteMany({ shopId }),
       packageModel.deleteMany({ shopId }),
       broadcastModel.deleteMany({ shopId }),
+      broadcastContactModel.deleteMany({ shopId }),
       SlotSettings.deleteMany({ shopId }),
       BlockedDate.deleteMany({ shopId }),
       RecurringHoliday.deleteMany({ shopId }),

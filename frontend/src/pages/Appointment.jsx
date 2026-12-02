@@ -1447,10 +1447,10 @@ const Appointment = () => {
                             Scan & Pay via UPI
                           </h3>
                           <div className="flex flex-col sm:flex-row gap-6 items-start">
-                            {shopPaymentInfo.upiId && (
+                            {shopPaymentInfo.upiQrCode && (
                               <div className="flex-shrink-0 text-center">
                                 <img
-                                  src={`${backendUrl}/api/shop/${shopSlug}/upi-qr?amount=${getFinalPrice()}`}
+                                  src={shopPaymentInfo.upiQrCode}
                                   alt="UPI QR Code"
                                   className="w-44 h-44 object-contain border-2 border-gray-200 rounded-xl p-2 bg-white shadow"
                                 />

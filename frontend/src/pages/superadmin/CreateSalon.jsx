@@ -42,10 +42,13 @@ const CreateSalon = () => {
   const { createSalon } = useContext(SuperAdminContext);
   const navigate = useNavigate();
   const logoInputRef = useRef(null);
+  const qrInputRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [logoPreview, setLogoPreview] = useState(null);
   const [logoFile, setLogoFile] = useState(null);
+  const [qrPreview, setQrPreview] = useState(null);
+  const [qrFile, setQrFile] = useState(null);
   const [success, setSuccess] = useState(null);
 
   const [form, setForm] = useState({
@@ -86,6 +89,17 @@ const CreateSalon = () => {
     reader.readAsDataURL(file);
   };
 
+  const handleQrChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const allowed = ['image/png', 'image/jpeg', 'image/jpg'];
+    if (!allowed.includes(file.type)) { toast.error('QR image must be PNG, JPG or JPEG'); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error('QR image must be under 5MB'); return; }
+    setQrFile(file);
+    const reader = new FileReader();
+    reader.onload = () => setQrPreview(reader.result);
+    reader.readAsDataURL(file);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -99,6 +113,7 @@ const CreateSalon = () => {
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, v));
     if (logoFile) fd.append('logo', logoFile);
+    if (qrFile) fd.append('qrCode', qrFile);
 
     const result = await createSalon(fd);
     setLoading(false);
@@ -146,7 +161,7 @@ const CreateSalon = () => {
 
           <div className="flex gap-3">
             <button
-              onClick={() => { setSuccess(null); setForm({ shopName:'',slug:'',address:'',city:'',state:'',pincode:'',phone:'',email:'',whatsapp:'',businessName:'',gstNumber:'',paymentIntegrationEnabled:false,upiName:'',upiMobileNumber:'',upiId:'',bankName:'',serviceBillingEnabled:false,productBillingEnabled:false,couponEnabled:false,packageEnabled:false,broadcastEnabled:false,offlineBookingEnabled:false,stylistPanelEnabled:false,adminName:'',adminId:'',adminEmail:'',password:'' }); setLogoPreview(null); setLogoFile(null); }}
+              onClick={() => { setSuccess(null); setForm({ shopName:'',slug:'',address:'',city:'',state:'',pincode:'',phone:'',email:'',whatsapp:'',businessName:'',gstNumber:'',paymentIntegrationEnabled:false,upiName:'',upiMobileNumber:'',upiId:'',bankName:'',serviceBillingEnabled:false,productBillingEnabled:false,couponEnabled:false,packageEnabled:false,broadcastEnabled:false,offlineBookingEnabled:false,stylistPanelEnabled:false,adminName:'',adminId:'',adminEmail:'',password:'' }); setLogoPreview(null); setLogoFile(null); setQrPreview(null); setQrFile(null); }}
               className="flex-1 border border-gray-200 text-gray-600 py-2.5 rounded-xl text-sm hover:bg-gray-50 transition-all"
             >
               Create Another
@@ -355,30 +370,34 @@ const CreateSalon = () => {
                     placeholder="9876543210"
                   />
                 </Field>
-                <Field label="UPI ID" hint="Used to generate a dynamic QR code per booking">
+                <Field label="UPI ID" hint="e.g. yourname@bank (optional)">
                   <Input value={form.upiId} onChange={set('upiId')} placeholder="yourname@bank" />
                 </Field>
                 <Field label="Bank Name" hint="e.g. HDFC Bank (internal reference)">
                   <Input value={form.bankName} onChange={set('bankName')} placeholder="HDFC Bank" />
                 </Field>
-                {form.upiId && (
-                  <div className="sm:col-span-2">
-                    <Field label="Dynamic QR Preview">
-                      <div className="flex items-center gap-4">
-                        <img
-                          src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(`upi://pay?pa=${form.upiId}&pn=${form.upiName}&cu=INR`)}`}
-                          alt="UPI QR Preview"
-                          className="w-28 h-28 rounded-xl border border-gray-200 object-contain bg-white p-1 shadow-sm"
-                        />
-                        <div className="text-sm text-gray-500 space-y-1">
-                          <p><span className="text-gray-400">UPI ID:</span> <span className="font-mono">{form.upiId}</span></p>
-                          {form.upiName && <p><span className="text-gray-400">Name:</span> {form.upiName}</p>}
-                          <p className="text-xs text-blue-500">Amount is set dynamically per booking</p>
+                <div className="sm:col-span-2">
+                  <Field label="UPI QR Code Image" hint="Upload the salon's UPI QR image (PNG, JPG). Customers scan this to pay.">
+                    <input ref={qrInputRef} type="file" accept="image/png,image/jpeg,image/jpg" onChange={handleQrChange} className="hidden" />
+                    {qrPreview ? (
+                      <div className="flex items-center gap-4 mt-1">
+                        <img src={qrPreview} alt="QR Preview" className="w-28 h-28 rounded-xl border border-gray-200 object-contain bg-white p-1 shadow-sm" />
+                        <div className="space-y-2">
+                          <p className="text-xs text-primary font-medium">{qrFile?.name}</p>
+                          <button type="button" onClick={() => qrInputRef.current?.click()}
+                            className="text-xs text-blue-500 hover:underline block">Replace QR Image</button>
+                          <button type="button" onClick={() => { setQrFile(null); setQrPreview(null); }}
+                            className="text-xs text-red-400 hover:underline block">Remove</button>
                         </div>
                       </div>
-                    </Field>
-                  </div>
-                )}
+                    ) : (
+                      <button type="button" onClick={() => qrInputRef.current?.click()}
+                        className="mt-1 flex items-center gap-2 border-2 border-dashed border-gray-200 hover:border-primary rounded-xl px-4 py-3 text-sm text-gray-500 hover:text-primary transition-colors w-full">
+                        <Upload size={16} /> Upload QR Code Image
+                      </button>
+                    )}
+                  </Field>
+                </div>
               </div>
             )}
           </div>
