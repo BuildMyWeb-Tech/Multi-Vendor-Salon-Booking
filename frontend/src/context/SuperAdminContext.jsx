@@ -1,5 +1,5 @@
 // admin/src/context/SuperAdminContext.jsx
-import { createContext, useState } from 'react';
+import { createContext, useState, useCallback } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 
@@ -13,6 +13,24 @@ const SuperAdminContextProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const [pendingSalonCount, setPendingSalonCount] = useState(0);
 
+  const logout = useCallback(() => {
+    localStorage.removeItem('saToken');
+    setSaToken('');
+    setSalons([]);
+    setDashData(null);
+    setPendingSalonCount(0);
+  }, []);
+
+  // Auto-logout on 401 (expired / invalid token)
+  const handle401 = useCallback((error) => {
+    if (error?.response?.status === 401) {
+      toast.error('Session expired. Please login again.');
+      logout();
+      return true;
+    }
+    return false;
+  }, [logout]);
+
   const getDashboard = async () => {
     setLoading(true);
     try {
@@ -22,7 +40,7 @@ const SuperAdminContextProvider = ({ children }) => {
       if (data.success) setDashData(data.dashData);
       return data;
     } catch (error) {
-      toast.error('Failed to load dashboard');
+      if (!handle401(error)) toast.error('Failed to load dashboard');
     } finally {
       setLoading(false);
     }
@@ -38,7 +56,7 @@ const SuperAdminContextProvider = ({ children }) => {
       if (data.success) setSalons(data.salons);
       return data;
     } catch (error) {
-      toast.error('Failed to fetch salons');
+      if (!handle401(error)) toast.error('Failed to fetch salons');
     } finally {
       setLoading(false);
     }
@@ -52,6 +70,7 @@ const SuperAdminContextProvider = ({ children }) => {
       });
       return data;
     } catch (error) {
+      if (handle401(error)) return { success: false, message: 'Session expired' };
       return { success: false, message: error.response?.data?.message || error.message };
     } finally {
       setLoading(false);
@@ -73,7 +92,7 @@ const SuperAdminContextProvider = ({ children }) => {
       }
       return data;
     } catch (error) {
-      toast.error('Failed to update status');
+      if (!handle401(error)) toast.error('Failed to update status');
     }
   };
 
@@ -84,7 +103,8 @@ const SuperAdminContextProvider = ({ children }) => {
         { headers: { superadmintoken: saToken } }
       );
       return data;
-    } catch {
+    } catch (error) {
+      handle401(error);
       return { success: false };
     }
   };
@@ -96,7 +116,8 @@ const SuperAdminContextProvider = ({ children }) => {
         { headers: { superadmintoken: saToken } }
       );
       return data;
-    } catch {
+    } catch (error) {
+      handle401(error);
       return { success: false };
     }
   };
@@ -114,6 +135,7 @@ const SuperAdminContextProvider = ({ children }) => {
       }
       return data;
     } catch (error) {
+      if (handle401(error)) return { success: false, message: 'Session expired' };
       return { success: false, message: error.message };
     }
   };
@@ -130,6 +152,7 @@ const SuperAdminContextProvider = ({ children }) => {
       }
       return data;
     } catch (error) {
+      if (handle401(error)) return { success: false, message: 'Session expired' };
       return { success: false, message: error.message };
     }
   };
@@ -140,7 +163,7 @@ const SuperAdminContextProvider = ({ children }) => {
         headers: { superadmintoken: saToken }, params: { status: 'pending' },
       });
       if (data.success) setPendingSalonCount(data.requests.length);
-    } catch { /* silent */ }
+    } catch (error) { handle401(error); }
   };
 
   const getSalonRequests = async (params = {}) => {
@@ -152,7 +175,10 @@ const SuperAdminContextProvider = ({ children }) => {
         setPendingSalonCount(data.requests.filter((r) => r.status === 'pending').length);
       }
       return data;
-    } catch { return { success: false }; }
+    } catch (error) {
+      handle401(error);
+      return { success: false };
+    }
   };
 
   const approveSalonRequest = async (id) => {
@@ -164,7 +190,10 @@ const SuperAdminContextProvider = ({ children }) => {
       );
       if (data.success) setPendingSalonCount((c) => Math.max(0, c - 1));
       return data;
-    } catch (error) { return { success: false, message: error.message }; }
+    } catch (error) {
+      if (handle401(error)) return { success: false, message: 'Session expired' };
+      return { success: false, message: error.message };
+    }
   };
 
   const updateSalonRequest = async (id, body) => {
@@ -175,7 +204,10 @@ const SuperAdminContextProvider = ({ children }) => {
         { headers: { superadmintoken: saToken } }
       );
       return data;
-    } catch (error) { return { success: false, message: error.message }; }
+    } catch (error) {
+      if (handle401(error)) return { success: false, message: 'Session expired' };
+      return { success: false, message: error.message };
+    }
   };
 
   const deleteSalonRequest = async (id) => {
@@ -186,13 +218,16 @@ const SuperAdminContextProvider = ({ children }) => {
       );
       if (data.success) setPendingSalonCount((c) => Math.max(0, c - 1));
       return data;
-    } catch (error) { return { success: false, message: error.message }; }
+    } catch (error) {
+      if (handle401(error)) return { success: false, message: 'Session expired' };
+      return { success: false, message: error.message };
+    }
   };
 
   const value = {
     saToken, setSaToken, backendUrl, loading,
     salons, dashData, pendingSalonCount, refreshPendingCount,
-    getDashboard, getAllSalons, createSalon,
+    getDashboard, getAllSalons, createSalon, logout,
     updateSalonStatus, getSalonStats, getSalonById, updateSalon, deleteSalon,
     getSalonRequests, approveSalonRequest, updateSalonRequest, deleteSalonRequest,
   };
