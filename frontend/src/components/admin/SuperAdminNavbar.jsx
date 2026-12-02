@@ -4,12 +4,11 @@ import { ShieldCheck, LogOut, Scissors } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const SuperAdminNavbar = () => {
-  const { setSaToken } = useContext(SuperAdminContext);
+  const { logout: ctxLogout } = useContext(SuperAdminContext);
   const navigate = useNavigate();
 
   const logout = () => {
-    setSaToken('');
-    localStorage.removeItem('saToken');
+    ctxLogout();
     navigate('/super-admin/login');
   };
 
