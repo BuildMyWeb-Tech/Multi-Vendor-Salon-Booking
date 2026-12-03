@@ -98,7 +98,7 @@ app.use(
         return callback(null, true);
       }
       console.warn('CORS blocked for origin:', origin);
-      return callback(new Error('CORS blocked'), false);
+      return callback(null, false);
     },
     credentials: true,
   })
