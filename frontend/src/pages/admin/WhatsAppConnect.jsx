@@ -193,17 +193,16 @@ export default function WhatsAppConnect() {
               {isQrRequired ? 'Regenerate QR' : 'Connect WhatsApp'}
             </button>
           )}
-          {isConnected && (
+          {(isConnected || state === 'RECONNECTING') && (
             <button
               onClick={handleDisconnect}
               disabled={actionLoading}
               className="flex items-center gap-2 bg-red-50 text-red-600 border border-red-200 px-4 py-2 rounded-xl text-sm font-medium hover:bg-red-100 disabled:opacity-50 transition-colors"
             >
               {actionLoading ? <Loader2 size={15} className="animate-spin" /> : <LogOut size={15} />}
-              Disconnect
+              {state === 'RECONNECTING' ? 'Force Disconnect' : 'Disconnect'}
             </button>
           )}
-          
         </div>
       </div>
 
@@ -226,14 +225,39 @@ export default function WhatsAppConnect() {
         </div>
       )}
 
+      {/* Worker dead — stuck in RECONNECTING with no heartbeat */}
+      {!isQrRequired && !isConnected && state === 'RECONNECTING' && !status?.isWorkerAlive && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <p className="text-sm font-semibold text-amber-800 mb-1">Worker not responding</p>
+          <p className="text-xs text-amber-700 mb-3">
+            The WhatsApp service hasn't sent a heartbeat recently. The backend
+            may have restarted and lost the session. Click <strong>Disconnect</strong> above
+            to reset, then <strong>Connect WhatsApp</strong> again to get a fresh QR code.
+          </p>
+          <p className="text-xs text-amber-600">
+            If this keeps happening, make sure <code>WHATSAPP_SESSION_ENCRYPTION_KEY</code> is
+            set in your Render environment variables.
+          </p>
+        </div>
+      )}
+
       {/* Waiting for QR */}
-      {!isQrRequired && !isConnected && ['STARTING', 'AUTHENTICATING', 'DISCONNECTED', 'RECONNECTING'].includes(state) && (
+      {!isQrRequired && !isConnected && ['STARTING', 'AUTHENTICATING', 'DISCONNECTED'].includes(state) && (
         <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-6 text-center">
           <Loader2 size={28} className="text-blue-500 animate-spin mx-auto mb-3" />
           <p className="text-sm font-medium text-blue-700">Waiting for QR code…</p>
           <p className="text-xs text-blue-500 mt-1">
             Connecting to WhatsApp. This takes 5–15 seconds.
           </p>
+        </div>
+      )}
+
+      {/* RECONNECTING but worker is alive */}
+      {!isQrRequired && !isConnected && state === 'RECONNECTING' && status?.isWorkerAlive && (
+        <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-6 text-center">
+          <Loader2 size={28} className="text-blue-500 animate-spin mx-auto mb-3" />
+          <p className="text-sm font-medium text-blue-700">Reconnecting to WhatsApp…</p>
+          <p className="text-xs text-blue-500 mt-1">This may take a few seconds.</p>
         </div>
       )}
 
