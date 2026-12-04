@@ -67,12 +67,39 @@ export const connectWhatsApp = async (req, res) => {
 export const disconnectWhatsApp = async (req, res) => {
   try {
     const { shopId } = req.salonAdmin;
-    await WhatsAppAccount.findOneAndUpdate(
-      { shopId },
-      { $set: { disconnectRequestedAt: new Date() } },
-      { upsert: true }
-    );
-    res.json({ success: true, message: 'Disconnect request sent.' });
+    const account = await WhatsAppAccount.findOne({ shopId }).lean();
+
+    // If the worker is alive, let it handle the disconnect gracefully
+    const isWorkerAlive = account?.lastHeartbeatAt
+      ? Date.now() - new Date(account.lastHeartbeatAt).getTime() < STALE_THRESHOLD_MS
+      : false;
+
+    if (isWorkerAlive) {
+      await WhatsAppAccount.findOneAndUpdate(
+        { shopId },
+        { $set: { disconnectRequestedAt: new Date() } },
+        { upsert: true }
+      );
+    } else {
+      // Worker is dead — force-reset the state so the UI can reconnect
+      await WhatsAppAccount.findOneAndUpdate(
+        { shopId },
+        {
+          $set: {
+            connectionState: 'DISCONNECTED',
+            status: 'disconnected',
+            qrDataUri: null,
+            qrGeneratedAt: null,
+            lastError: null,
+            disconnectRequestedAt: new Date(),
+            lastDisconnectedAt: new Date(),
+          },
+        },
+        { upsert: true }
+      );
+    }
+
+    res.json({ success: true, message: isWorkerAlive ? 'Disconnect request sent.' : 'Connection reset.' });
   } catch (error) {
     res.json({ success: false, message: error.message });
   }
