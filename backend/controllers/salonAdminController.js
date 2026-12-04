@@ -318,18 +318,21 @@ export const addSalonDoctor = async (req, res) => {
       name, email, password, specialty, certification, experience, about, price, phone, instagram, workingHours,
     } = req.body;
 
-    if (!name || !email || !password) {
-      return res.json({ success: false, message: 'Name, email and password are required.' });
+    if (!name) {
+      return res.json({ success: false, message: 'Stylist name is required.' });
     }
-    if (!validator.isEmail(email)) {
+    // email/password are optional (not required when stylist panel is disabled)
+    if (email && !validator.isEmail(email)) {
       return res.json({ success: false, message: 'Invalid email.' });
     }
-    if (password.length < 6) {
+    if (email && password && password.length < 6) {
       return res.json({ success: false, message: 'Password must be at least 6 characters.' });
     }
 
-    const emailExists = await doctorModel.findOne({ email: email.toLowerCase().trim(), shopId });
-    if (emailExists) return res.json({ success: false, message: 'A stylist with this email already exists in this salon.' });
+    if (email) {
+      const emailExists = await doctorModel.findOne({ email: email.toLowerCase().trim(), shopId });
+      if (emailExists) return res.json({ success: false, message: 'A stylist with this email already exists in this salon.' });
+    }
 
     const nameExists = await doctorModel.findOne({ name: name.trim(), shopId });
     if (nameExists) return res.json({ success: false, message: 'A stylist with this name already exists in this salon.' });
@@ -342,14 +345,14 @@ export const addSalonDoctor = async (req, res) => {
       imageUrl = result.secure_url;
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = email && password ? await bcrypt.hash(password, 10) : '';
     let specialtyArr = [];
     try {
       specialtyArr = Array.isArray(specialty) ? specialty : typeof specialty === 'string' ? JSON.parse(specialty) : [];
     } catch { specialtyArr = specialty ? [specialty] : []; }
 
     const doctor = await doctorModel.create({
-      name, email, password: hashedPassword,
+      name, email: email ? email.toLowerCase().trim() : '', password: hashedPassword,
       image: imageUrl,
       specialty: specialtyArr,
       certification: certification || 'Not specified',

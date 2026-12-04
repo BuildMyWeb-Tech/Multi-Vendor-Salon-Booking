@@ -5,8 +5,9 @@ const doctorSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
     // NOTE: Global unique removed — uniqueness is per salon (shopId + email compound index below)
-    email: { type: String, required: true },
-    password: { type: String, required: true },
+    // email/password optional when stylistPanelEnabled is false for the salon
+    email: { type: String, default: '' },
+    password: { type: String, default: '' },
     image: { type: String, default: '' },
 
     specialty: {
@@ -54,8 +55,8 @@ const doctorSchema = new mongoose.Schema(
   { minimize: false }
 );
 
-// Unique email per salon (drop old `email_1` index in MongoDB if it exists)
-doctorSchema.index({ shopId: 1, email: 1 }, { unique: true });
+// Unique email per salon (sparse so multiple stylists can have empty email)
+doctorSchema.index({ shopId: 1, email: 1 }, { unique: true, sparse: true, partialFilterExpression: { email: { $gt: '' } } });
 // Unique name per salon
 doctorSchema.index({ shopId: 1, name: 1 }, { unique: true });
 

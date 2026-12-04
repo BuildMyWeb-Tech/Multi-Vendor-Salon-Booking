@@ -384,6 +384,13 @@ export const bookAppointment = async (req, res) => {
 
     let shopUpiId = '';
     if (paymentMethod === 'upi') {
+      // Guard: payment integration must be enabled for this salon
+      const shopForPayment = await shopModel.findOne({ shopId: docData.shopId }).select('paymentIntegrationEnabled upiId').lean();
+      if (!shopForPayment?.paymentIntegrationEnabled) {
+        return res.json({ success: false, message: 'Online payment is not enabled for this salon.' });
+      }
+      shopUpiId = shopForPayment?.upiId || '';
+
       // Screenshot required
       if (!req.file) {
         return res.json({ success: false, message: 'Payment screenshot is required to confirm UPI booking.' });
@@ -397,10 +404,6 @@ export const bookAppointment = async (req, res) => {
         resource_type: 'image',
       });
       paymentScreenshotUrl = uploadResult.secure_url;
-
-      // Fetch shop's UPI ID to record which UPI was used
-      const shopForUpi = await shopModel.findOne({ shopId: docData.shopId }).select('upiId').lean();
-      shopUpiId = shopForUpi?.upiId || '';
 
       paymentVerified = true;
     }

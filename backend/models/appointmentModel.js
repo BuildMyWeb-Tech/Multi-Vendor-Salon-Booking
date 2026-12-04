@@ -115,6 +115,9 @@ const appointmentSchema = new mongoose.Schema(
     // ✅ Prevents duplicate 24-hour reminder notifications from cron
     reminderSent: { type: Boolean, default: false },
 
+    // ✅ Prevents duplicate 30-day WhatsApp follow-up messages
+    followUpSent: { type: Boolean, default: false },
+
     // ✅ Human-readable cancellation reason shown to the user
     cancellationReason: { type: String, default: null },
 

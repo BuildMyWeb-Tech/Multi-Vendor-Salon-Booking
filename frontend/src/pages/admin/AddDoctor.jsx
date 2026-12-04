@@ -24,7 +24,8 @@ const AddStylist = () => {
     const dropdownRef = useRef(null);
     const [certification, setCertification] = useState('');
     const [instagram, setInstagram] = useState('');
-    const [workingHours, setWorkingHours] = useState('');
+    const [startTime, setStartTime] = useState('09:00');
+    const [endTime, setEndTime]     = useState('18:00');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [success, setSuccess] = useState(false);
 
@@ -97,7 +98,12 @@ const AddStylist = () => {
 
             formData.append('certification', certification);
             formData.append('instagram', instagram);
-            formData.append('workingHours', workingHours);
+            if (startTime && endTime) {
+                if (startTime >= endTime) {
+                    return toast.error('End time must be after start time');
+                }
+                formData.append('workingHours', `${startTime}-${endTime}`);
+            }
 
             const { data } = await axios.post(
                 `${backendUrl}/api/admin/add-doctor`,
@@ -244,7 +250,7 @@ const AddStylist = () => {
                         <div className='flex flex-col gap-1.5'>
                             <label className='text-sm font-medium text-gray-700 flex items-center'>
                                 <Mail size={16} className="mr-1.5" /> Email Address
-                                <span className="text-red-500 ml-1">*</span>
+                                <span className="text-gray-400 text-xs ml-1">(optional)</span>
                             </label>
                             {/* ✅ FIX 3: placeholder was 'admin@example.com' → now 'Enter stylist email' */}
                             <input
@@ -260,7 +266,7 @@ const AddStylist = () => {
                         <div className='flex flex-col gap-1.5'>
                             <label className='text-sm font-medium text-gray-700 flex items-center'>
                                 <Lock size={16} className="mr-1.5" /> Password
-                                <span className="text-red-500 ml-1">*</span>
+                                <span className="text-gray-400 text-xs ml-1">(optional)</span>
                             </label>
                             <div className='relative'>
                                 <input
@@ -268,8 +274,7 @@ const AddStylist = () => {
                                     value={password}
                                     className='border rounded-md px-3 py-2.5 pr-10 w-full focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary'
                                     type={showPassword ? "text" : "password"}
-                                    placeholder='Create password'
-                                    required
+                                    placeholder='Create password (required for stylist panel login)'
                                 />
                                 <button
                                     type="button"
@@ -310,13 +315,24 @@ const AddStylist = () => {
                             <label className='text-sm font-medium text-gray-700 flex items-center'>
                                 <Clock size={16} className="mr-1.5" /> Working Hours
                             </label>
-                            <input
-                                onChange={e => setWorkingHours(e.target.value)}
-                                value={workingHours}
-                                className='border rounded-md px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary'
-                                type="text"
-                                placeholder='e.g.  10AM-7PM'
-                            />
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="time"
+                                    value={startTime}
+                                    onChange={(e) => setStartTime(e.target.value)}
+                                    className="flex-1 border rounded-md px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm"
+                                />
+                                <span className="text-gray-400 text-sm font-medium">to</span>
+                                <input
+                                    type="time"
+                                    value={endTime}
+                                    onChange={(e) => setEndTime(e.target.value)}
+                                    className="flex-1 border rounded-md px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm"
+                                />
+                            </div>
+                            {startTime && endTime && startTime >= endTime && (
+                                <p className="text-xs text-red-500">End time must be after start time</p>
+                            )}
                         </div>
 
                         <div className='flex flex-col gap-1.5'>

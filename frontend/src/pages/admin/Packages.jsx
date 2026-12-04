@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from 'react';
 import { SalonAdminContext } from '../../context/SalonAdminContext';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { Gift, Plus, Trash2, Pencil, X, CheckSquare, Square } from 'lucide-react';
+import { Gift, Plus, Trash2, Pencil, X, CheckSquare, Square, Search } from 'lucide-react';
 import axios from 'axios';
 
 const EMPTY = { name: '', serviceIds: [], discountPercent: '' };
@@ -23,6 +23,7 @@ const Packages = () => {
   const [form, setForm]         = useState(EMPTY);
   const [saving, setSaving]     = useState(false);
   const [deleting, setDeleting] = useState(null);
+  const [search, setSearch]     = useState('');
 
   const headers = () => ({ satoken: saAdminToken });
 
@@ -103,6 +104,24 @@ const Packages = () => {
           <Plus size={15} /> New Package
         </button>
       </div>
+
+      {/* Search bar */}
+      {packages.length > 0 && (
+        <div className="relative max-w-sm">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search packages…"
+            className="w-full pl-9 pr-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-primary/50 bg-white"
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Form modal */}
       {showForm && (
@@ -189,7 +208,14 @@ const Packages = () => {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {packages.map((p) => {
+          {packages.filter((p) => !search || p.name.toLowerCase().includes(search.toLowerCase())).length === 0 ? (
+            <div className="col-span-full text-center py-10">
+              <Gift size={28} className="mx-auto text-gray-200 mb-2" />
+              <p className="text-gray-400 text-sm">No packages match &ldquo;{search}&rdquo;</p>
+              <button onClick={() => setSearch('')} className="mt-2 text-primary text-xs hover:underline">Clear search</button>
+            </div>
+          ) : null}
+          {packages.filter((p) => !search || p.name.toLowerCase().includes(search.toLowerCase())).map((p) => {
             const svcs = p.serviceIds.map((id) => serviceMap[id]).filter(Boolean);
             const total = svcs.reduce((s, sv) => s + (sv.basePrice ?? sv.price ?? 0), 0);
             const discounted = Math.round(total * (1 - p.discountPercent / 100));

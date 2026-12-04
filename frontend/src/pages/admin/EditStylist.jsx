@@ -30,7 +30,8 @@ const EditStylist = () => {
     const dropdownRef = useRef(null);
     const [certification, setCertification] = useState('');
     const [instagram, setInstagram] = useState('');
-    const [workingHours, setWorkingHours] = useState('');
+    const [startTime, setStartTime] = useState('09:00');
+    const [endTime, setEndTime]     = useState('18:00');
     const [available, setAvailable] = useState(true);
 
     // UI state
@@ -94,7 +95,24 @@ const EditStylist = () => {
 
                     setCertification(stylist.certification || '');
                     setInstagram(stylist.instagram || '');
-                    setWorkingHours(stylist.workingHours || '');
+                    // Parse stored workingHours string (e.g. "09:00-18:00" or "10AM-7PM")
+                    if (stylist.workingHours) {
+                        const parts = stylist.workingHours.split('-');
+                        if (parts.length === 2) {
+                            const toTime24 = (s) => {
+                                s = s.trim();
+                                if (/^\d{2}:\d{2}$/.test(s)) return s;
+                                const m = s.match(/^(\d+)(?::(\d+))?\s*(AM|PM)$/i);
+                                if (!m) return '09:00';
+                                let h = parseInt(m[1]); const min = m[2] ? parseInt(m[2]) : 0;
+                                if (m[3].toUpperCase() === 'PM' && h !== 12) h += 12;
+                                if (m[3].toUpperCase() === 'AM' && h === 12) h = 0;
+                                return `${String(h).padStart(2,'0')}:${String(min).padStart(2,'0')}`;
+                            };
+                            setStartTime(toTime24(parts[0]));
+                            setEndTime(toTime24(parts[1]));
+                        }
+                    }
                     setImagePreview(stylist.image || '');
                     setAvailable(stylist.available !== undefined ? stylist.available : true);
                 } else {
@@ -156,7 +174,10 @@ const EditStylist = () => {
             formData.append('specialty', JSON.stringify(specialty));
             formData.append('certification', certification);
             formData.append('instagram', instagram);
-            formData.append('workingHours', workingHours);
+            if (startTime && endTime) {
+                if (startTime >= endTime) return toast.error('End time must be after start time');
+                formData.append('workingHours', `${startTime}-${endTime}`);
+            }
 
             if (password) {
                 formData.append('password', password);
@@ -406,16 +427,25 @@ const EditStylist = () => {
                             <label className='text-sm font-medium text-gray-700 flex items-center'>
                                 <Clock size={16} className="mr-1.5" /> Working Hours
                             </label>
-                            <input
-                                onChange={e => setWorkingHours(e.target.value)}
-                                value={workingHours}
-                                className='border rounded-md px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary'
-                                type="text"
-                                placeholder='e.g. Mon-Fri: 10AM-7PM'
-                            />
-                            <p className="text-xs text-gray-500">
-                                Working hours will be displayed to clients when booking
-                            </p>
+                            <div className="flex items-center gap-2">
+                                <input
+                                    type="time"
+                                    value={startTime}
+                                    onChange={(e) => setStartTime(e.target.value)}
+                                    className="flex-1 border rounded-md px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm"
+                                />
+                                <span className="text-gray-400 text-sm font-medium">to</span>
+                                <input
+                                    type="time"
+                                    value={endTime}
+                                    onChange={(e) => setEndTime(e.target.value)}
+                                    className="flex-1 border rounded-md px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm"
+                                />
+                            </div>
+                            {startTime && endTime && startTime >= endTime && (
+                                <p className="text-xs text-red-500">End time must be after start time</p>
+                            )}
+                            <p className="text-xs text-gray-500">Working hours displayed to clients when booking</p>
                         </div>
 
                         <div className='flex flex-col gap-1.5'>

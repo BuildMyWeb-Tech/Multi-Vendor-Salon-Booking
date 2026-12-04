@@ -3,6 +3,10 @@ import billModel from '../models/billModel.js';
 import appointmentModel from '../models/appointmentModel.js';
 import AdminNotification from '../models/AdminNotification.js';
 import { emitToShop } from '../config/socket.js';
+import MessageOutbox from '../models/MessageOutbox.js';
+import WhatsAppAccount from '../models/WhatsAppAccount.js';
+import shopModel from '../models/shopModel.js';
+import { normalizeIndianPhone } from '../utils/phoneUtils.js';
 
 // After any stock change, create a DB notification and push it via Socket.IO
 // if the variant is now low/out-of-stock. Deduplicates unread alerts.
@@ -27,6 +31,51 @@ const checkAndNotifyStock = async (shopId, productName, variantSize, stock, lowS
     // Push real-time to admin panel — no page refresh needed
     emitToShop(shopId, notif.toObject());
   } catch (_) {}
+};
+
+// ── WhatsApp bill notification (fire-and-forget) ─────────────────────────────
+const sendBillWhatsApp = async (shopId, bill) => {
+  try {
+    if (!bill.customerPhone) return;
+    const phone = normalizeIndianPhone(bill.customerPhone);
+    if (!phone) return;
+
+    const account = await WhatsAppAccount.findOne({ shopId }).lean();
+    if (account?.connectionState !== 'CONNECTED') return;
+
+    const shop = await shopModel.findOne({ shopId }).select('shopName').lean();
+    const shopName = shop?.shopName || shopId;
+
+    const svcLines = (bill.services || []).map((s) => `  • ${s.name} x${s.quantity || 1} — ₹${s.subtotal ?? s.price}`).join('\n');
+    const proLines = (bill.products || []).map((p) => `  • ${p.productName} (${p.variantSize}) x${p.quantity} — ₹${p.subtotal}`).join('\n');
+
+    const lines = [
+      `🧾 *Bill from ${shopName}*`,
+      ``,
+      `👤 *Customer:* ${bill.customerName || 'Guest'}`,
+      `📱 *Mobile:* ${bill.customerPhone}`,
+      ``,
+    ];
+    if (svcLines) { lines.push(`*Services:*\n${svcLines}`); lines.push(''); }
+    if (proLines) { lines.push(`*Products:*\n${proLines}`); lines.push(''); }
+    if (bill.discount > 0) lines.push(`🏷️ *Discount:* -₹${bill.discount.toFixed(2)}`);
+    if (bill.tax > 0) lines.push(`📊 *Tax (${bill.taxPercent}%):* ₹${bill.tax.toFixed(2)}`);
+    lines.push(`💰 *Total: ₹${bill.total.toFixed(2)}*`);
+    lines.push(`💳 *Payment:* ${bill.paymentMethod || 'Cash'}`);
+    lines.push(`📅 *Date:* ${new Date(bill.createdAt || Date.now()).toLocaleDateString('en-IN')}`);
+    lines.push('');
+    lines.push('Thank you for visiting us! 🙏');
+
+    await MessageOutbox.create({
+      shopId,
+      recipient: phone,
+      messageType: 'text',
+      payload: { text: lines.join('\n') },
+      status: 'pending',
+      scheduledAt: new Date(),
+      maxAttempts: 2,
+    });
+  } catch (_) { /* never fail the bill for WA errors */ }
 };
 
 // ── PRODUCTS ─────────────────────────────────────────────────────────────────
@@ -291,6 +340,9 @@ export const createBill = async (req, res) => {
       utrNumber: '',
       status: 'completed',
     });
+
+    // Fire-and-forget WhatsApp notification — does not block or fail the bill
+    sendBillWhatsApp(shopId, bill).catch(() => {});
 
     res.json({ success: true, message: 'Bill created.', bill });
   } catch (error) {

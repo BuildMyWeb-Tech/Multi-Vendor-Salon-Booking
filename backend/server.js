@@ -27,6 +27,7 @@ import {
   startAppointmentCompletionCron,
   completePastAppointments,
 } from './utils/appointmentCron.js';
+import { startFollowUpCron } from './utils/followUpCron.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -41,6 +42,7 @@ connectDB().then(async () => {
   console.log('✅ Database connected successfully');
   await completePastAppointments();
   startAppointmentCompletionCron();
+  startFollowUpCron();
 });
 
 // ── CLOUDINARY ──────────────────────────────────────────────────────────────
