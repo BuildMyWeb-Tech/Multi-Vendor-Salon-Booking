@@ -355,6 +355,9 @@ const AllAppointments = () => {
   const [selectedQuickFilter, setSelectedQuickFilter] = useState(null)
   const [tempStartDate, setTempStartDate] = useState('')
   const [tempEndDate, setTempEndDate] = useState('')
+  const [otpModal, setOtpModal] = useState(null) // { appointmentId, appt }
+  const [otpInput, setOtpInput] = useState('')
+  const [otpLoading, setOtpLoading] = useState(false)
 
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
   const fullMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -918,10 +921,26 @@ const AllAppointments = () => {
       navigate(`/${shopInfo.shopSlug || shopInfo.slug}/admin/billing`, { state: { appointmentId: id, appointment: appt } });
       return;
     }
-    setLocalAppointments(prev =>
-      prev.map(app => app._id === id ? { ...app, isCompleted: true } : app)
-    );
-    markAppointmentCompleted(id);
+    // Show OTP modal to verify customer OTP before completing
+    setOtpInput('');
+    setOtpModal({ appointmentId: id, appt });
+  }
+
+  const handleOtpSubmit = async () => {
+    if (!otpModal) return;
+    if (otpInput.length !== 4) {
+      toast.error('Please enter the 4-digit OTP');
+      return;
+    }
+    setOtpLoading(true);
+    const success = await markAppointmentCompleted(otpModal.appointmentId, otpInput);
+    setOtpLoading(false);
+    if (success) {
+      setLocalAppointments(prev =>
+        prev.map(app => app._id === otpModal.appointmentId ? { ...app, isCompleted: true } : app)
+      );
+      setOtpModal(null);
+    }
   }
 
   const handleUndoCompleted = (id) => {
@@ -1076,7 +1095,7 @@ const AllAppointments = () => {
         ? "Overdue"
         : "Upcoming",
       item.payment ? "Paid" : "Unpaid",
-      `Rs. ${item.amount || 0}`,
+      `₹${item.amount || 0}`,
     ]);
 
     autoTable(doc, {
@@ -1110,7 +1129,7 @@ const AllAppointments = () => {
       "Time": formatTime12hr(item.slotTime) || "",
       "Status": item.cancelled ? "Cancelled" : item.isCompleted ? "Completed" : isAppointmentTimePast(item) ? "Overdue" : "Upcoming",
       "Payment Status": item.payment ? "Paid" : "Unpaid",
-      "Amount": `Rs. ${item.amount || 0}`,
+      "Amount": `₹${item.amount || 0}`,
     }));
 
     const worksheet = XLSX.utils.aoa_to_sheet([
@@ -1453,7 +1472,7 @@ const AllAppointments = () => {
 
                     <td className="px-3 sm:px-4 md:px-6 py-4 whitespace-nowrap text-sm sm:text-base font-bold text-gray-900">
                       <div className="inline-flex items-center px-3 py-1.5 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg">
-                        Rs. {appointment.amount || appointment.price || 0}
+                        ₹{appointment.amount || appointment.price || 0}
                       </div>
                     </td>
 
@@ -1565,6 +1584,46 @@ const AllAppointments = () => {
           </div>
         )}
       </div>
+
+      {/* OTP Verification Modal for appointment completion */}
+      {otpModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
+            <div className="w-12 h-12 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-3">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-green-600"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
+            </div>
+            <h3 className="font-bold text-gray-900 text-lg mb-1">Enter Customer OTP</h3>
+            <p className="text-sm text-gray-500 mb-5">
+              Ask the customer for their 4-digit completion OTP shown at the time of booking.
+            </p>
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={otpInput}
+              onChange={e => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              placeholder="_ _ _ _"
+              className="w-full text-center text-3xl font-black tracking-[0.5em] border-2 border-gray-200 rounded-xl py-3 mb-4 focus:outline-none focus:border-primary"
+              autoFocus
+            />
+            <div className="flex gap-3">
+              <button
+                onClick={() => setOtpModal(null)}
+                className="flex-1 border border-gray-200 text-gray-600 py-2.5 rounded-xl text-sm hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleOtpSubmit}
+                disabled={otpLoading || otpInput.length !== 4}
+                className="flex-1 bg-green-600 text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
+              >
+                {otpLoading ? 'Verifying…' : 'Confirm Complete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete / Cancel with Reason Modal */}
       <AnimatePresence>

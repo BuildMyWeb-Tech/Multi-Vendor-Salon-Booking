@@ -207,6 +207,7 @@ const Appointment = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [bookingOtp, setBookingOtp] = useState(null);
   const [slotSettings, setSlotSettings] = useState(null);
   const [allServices, setAllServices] = useState([]);
   const [servicesLoading, setServicesLoading] = useState(true);
@@ -631,6 +632,7 @@ const Appointment = () => {
       if (data.success) {
         toast.success(data.message || 'Appointment booked successfully!');
         setShowConfetti(true);
+        if (data.completionOtp) setBookingOtp(data.completionOtp);
         setTimeout(() => setShowConfetti(false), 3500);
         // Reset state before navigating — wrap in try so unmount errors don't show a false failure toast
         try {
@@ -795,6 +797,30 @@ const Appointment = () => {
   return (
     <div className="bg-gray-50 min-h-screen relative">
       {showConfetti && <ConfettiOverlay />}
+
+      {/* Booking OTP modal — shown after successful booking */}
+      {bookingOtp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center">
+            <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <CheckCircle2 size={28} className="text-green-600" />
+            </div>
+            <h2 className="text-lg font-bold text-gray-900 mb-1">Booking Confirmed!</h2>
+            <p className="text-sm text-gray-500 mb-5">Share this OTP with the salon staff after your service is done.</p>
+            <div className="bg-blue-50 border-2 border-blue-200 rounded-xl py-4 px-6 mb-5">
+              <p className="text-xs font-medium text-blue-500 uppercase tracking-widest mb-1">Your Completion OTP</p>
+              <p className="text-5xl font-black tracking-[0.3em] text-blue-700">{bookingOtp}</p>
+            </div>
+            <p className="text-xs text-gray-400 mb-4">The salon admin will enter this code when marking your appointment as completed.</p>
+            <button
+              onClick={() => setBookingOtp(null)}
+              className="w-full bg-primary text-white py-3 rounded-xl font-semibold text-sm hover:bg-primary/90 transition-colors"
+            >
+              Got it — close
+            </button>
+          </div>
+        </div>
+      )}
       <div className="max-w-3xl mx-auto px-4 py-4 md:py-6">
         <div className="mb-4 flex items-center gap-3">
           <button

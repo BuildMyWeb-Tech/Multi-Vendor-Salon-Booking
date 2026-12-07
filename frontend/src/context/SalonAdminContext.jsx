@@ -271,11 +271,11 @@ const SalonAdminContextProvider = ({ children }) => {
     }
   };
 
-  const markAppointmentCompleted = async (id) => {
+  const markAppointmentCompleted = async (id, otp) => {
     try {
       const { data } = await axios.post(
         `${backendUrl}/api/salon-admin/mark-appointment-completed`,
-        { appointmentId: id },
+        { appointmentId: id, otp },
         { headers: headers() }
       );
       if (data.success) {

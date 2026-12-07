@@ -2,6 +2,7 @@ import { logger } from './logger.js';
 
 const RECONNECTABLE_STATES = new Set(['RECONNECTING']);
 const SESSION_INVALID_STATES = new Set(['LOGGED_OUT', 'ERROR']);
+const MAX_RECONNECT_ATTEMPTS = 10; // after this, clear session and require fresh QR
 
 function backoffDelay(attempt) {
   return Math.min(30000, 1000 * Math.pow(2, attempt));
@@ -9,9 +10,9 @@ function backoffDelay(attempt) {
 
 export class ConnectionManager {
   constructor({ provider, sessionStore, repo, shopId, workerId }) {
-    this.provider = provider;
+    this.provider    = provider;
     this.sessionStore = sessionStore;
-    this.repo = repo;
+    this.repo        = repo;
     this.shopId = shopId;
     this.workerId = workerId;
     this.state = 'DISCONNECTED';
@@ -164,6 +165,21 @@ export class ConnectionManager {
   _scheduleReconnect() {
     if (this.stopped) return;
     this._clearReconnectTimer();
+
+    // Circuit breaker: too many failures → clear the stale session and go to DISCONNECTED
+    // so the admin can get a fresh QR instead of looping forever
+    if (this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+      logger.warn('reconnect_circuit_breaker', { shopId: this.shopId, attempts: this.reconnectAttempts });
+      this.reconnectAttempts = 0;
+      Promise.all([
+        this.sessionStore.clear(this.shopId),
+        this.repo.setConnectionState(this.shopId, 'DISCONNECTED', {
+          lastError: `Auto-reset after ${MAX_RECONNECT_ATTEMPTS} failed reconnects. Click Connect WhatsApp to get a new QR code.`,
+        }),
+      ]).catch((err) => logger.error('error', { op: 'circuit_breaker_reset', message: String(err) }));
+      return;
+    }
+
     const delay = backoffDelay(this.reconnectAttempts);
     this.reconnectAttempts++;
     logger.info('reconnect_backoff', { attempt: this.reconnectAttempts, delayMs: delay });

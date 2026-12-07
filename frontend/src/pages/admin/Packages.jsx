@@ -24,6 +24,7 @@ const Packages = () => {
   const [saving, setSaving]     = useState(false);
   const [deleting, setDeleting] = useState(null);
   const [search, setSearch]     = useState('');
+  const [serviceSearch, setServiceSearch] = useState('');
 
   const headers = () => ({ satoken: saAdminToken });
 
@@ -41,7 +42,7 @@ const Packages = () => {
 
   useEffect(() => { load(); }, []);
 
-  const openCreate = () => { setForm(EMPTY); setEditId(null); setShowForm(true); };
+  const openCreate = () => { setForm(EMPTY); setEditId(null); setServiceSearch(''); setShowForm(true); };
   const openEdit   = (p) => {
     setForm({ name: p.name, serviceIds: p.serviceIds, discountPercent: String(p.discountPercent) });
     setEditId(p._id);
@@ -149,8 +150,23 @@ const Packages = () => {
                 {services.length === 0 ? (
                   <p className="text-xs text-gray-400 py-2">No services found. Add services first.</p>
                 ) : (
+                  <>
+                  <div className="relative mb-2">
+                    <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input
+                      value={serviceSearch}
+                      onChange={e => setServiceSearch(e.target.value)}
+                      placeholder="Search services…"
+                      className="w-full pl-8 pr-3 py-2 border border-gray-200 rounded-lg text-xs focus:outline-none focus:border-primary bg-gray-50"
+                    />
+                    {serviceSearch && (
+                      <button onClick={() => setServiceSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                        <X size={12} />
+                      </button>
+                    )}
+                  </div>
                   <div className="border border-gray-100 rounded-xl overflow-hidden max-h-56 overflow-y-auto">
-                    {services.map((s) => {
+                    {services.filter(s => !serviceSearch || s.name.toLowerCase().includes(serviceSearch.toLowerCase())).map((s) => {
                       const selected = form.serviceIds.includes(String(s._id));
                       return (
                         <button
@@ -169,7 +185,11 @@ const Packages = () => {
                         </button>
                       );
                     })}
+                    {services.filter(s => !serviceSearch || s.name.toLowerCase().includes(serviceSearch.toLowerCase())).length === 0 && (
+                      <p className="text-xs text-gray-400 p-3 text-center">No services match "{serviceSearch}"</p>
+                    )}
                   </div>
+                  </>
                 )}
               </div>
 

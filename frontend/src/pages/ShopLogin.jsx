@@ -14,9 +14,8 @@ const ShopLogin = () => {
 
   const [state, setState] = useState('Login');
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -29,15 +28,14 @@ const ShopLogin = () => {
 
   const onSubmitHandler = async (e) => {
     e.preventDefault();
+    if (!/^\d{10}$/.test(phone)) {
+      toast.error('Enter a valid 10-digit mobile number');
+      return;
+    }
     setLoading(true);
     try {
       if (state === 'Sign Up') {
-        if (!/^\d{10}$/.test(phone)) {
-          toast.error('Phone number must be exactly 10 digits');
-          setLoading(false);
-          return;
-        }
-        const { data } = await axios.post(`${backendUrl}/api/user/register`, { name, email, password, phone, shopId: currentShop?.shopId || '' });
+        const { data } = await axios.post(`${backendUrl}/api/user/register`, { name, phone, password, shopId: currentShop?.shopId || '' });
         if (data.success) {
           localStorage.setItem('token', data.token);
           setToken(data.token);
@@ -46,7 +44,7 @@ const ShopLogin = () => {
           toast.error(data.message);
         }
       } else {
-        const { data } = await axios.post(`${backendUrl}/api/user/login`, { email, password, shopId: currentShop?.shopId || '' });
+        const { data } = await axios.post(`${backendUrl}/api/user/login`, { phone, password, shopId: currentShop?.shopId || '' });
         if (data.success) {
           localStorage.setItem('token', data.token);
           setToken(data.token);
@@ -103,24 +101,16 @@ const ShopLogin = () => {
                 </div>
               )}
 
-              {state === 'Sign Up' && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone Number</label>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Mobile Number</label>
+                <div className="flex">
+                  <span className="inline-flex items-center px-3 border border-r-0 border-gray-200 rounded-l-xl bg-gray-50 text-gray-500 text-sm">+91</span>
                   <input
                     type="tel" value={phone} onChange={e => { const v = e.target.value.replace(/\D/g, ''); if (v.length <= 10) setPhone(v); }}
-                    required placeholder="10-digit mobile number"
-                    className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                    required placeholder="10-digit mobile number" maxLength={10}
+                    className="flex-1 border border-gray-200 rounded-r-xl px-4 py-3 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                   />
                 </div>
-              )}
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
-                <input
-                  type="email" value={email} onChange={e => setEmail(e.target.value)} required
-                  placeholder="your@email.com"
-                  className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                />
               </div>
 
               <div>
@@ -128,7 +118,7 @@ const ShopLogin = () => {
                 <div className="relative">
                   <input
                     type={showPassword ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)}
-                    required placeholder="Enter your password"
+                    required placeholder={state === 'Sign Up' ? 'Min 8 characters' : 'Enter your password'}
                     className="w-full border border-gray-200 rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                   />
                   <button type="button" onClick={() => setShowPassword(!showPassword)}

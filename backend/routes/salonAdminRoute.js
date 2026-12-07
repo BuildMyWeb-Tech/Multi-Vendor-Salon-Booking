@@ -60,6 +60,7 @@ import {
   getWhatsAppStatus,
   connectWhatsApp,
   disconnectWhatsApp,
+  forceResetWhatsApp,
   createQrBroadcast,
   getQrBroadcastStatus,
   cancelQrBroadcast,
@@ -177,6 +178,7 @@ salonAdminRouter.post('/broadcast', authSalonAdmin, upload.single('media'), crea
 salonAdminRouter.get('/whatsapp/status', authSalonAdmin, getWhatsAppStatus);
 salonAdminRouter.post('/whatsapp/connect', authSalonAdmin, connectWhatsApp);
 salonAdminRouter.post('/whatsapp/disconnect', authSalonAdmin, disconnectWhatsApp);
+salonAdminRouter.post('/whatsapp/force-reset', authSalonAdmin, forceResetWhatsApp);
 
 // QR Broadcast
 salonAdminRouter.post('/broadcast/qr', authSalonAdmin, upload.single('media'), createQrBroadcast);

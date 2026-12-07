@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true },
-    email: { type: String, required: true },
+    email: { type: String, default: '' },
     image: {
       type: String,
       default:
@@ -53,7 +53,8 @@ const userSchema = new mongoose.Schema(
 );
 
 // Tenant-scoped uniqueness: same email/phone may exist across different salons
-userSchema.index({ email: 1, shopId: 1 }, { unique: true });
+// email index is sparse — multiple users with blank email are allowed
+userSchema.index({ email: 1, shopId: 1 }, { unique: true, sparse: true, partialFilterExpression: { email: { $gt: '' } } });
 userSchema.index({ phone: 1, shopId: 1 }, { unique: true });
 
 const userModel = mongoose.models.user || mongoose.model('user', userSchema);

@@ -187,8 +187,8 @@ const Bills = () => {
 
     // Items table
     const rows = [
-      ...(bill.services || []).map((s) => [s.name, 'Service', `${s.quantity ?? 1}`, `Rs.${s.price.toFixed(2)}`, `Rs.${s.subtotal.toFixed(2)}`]),
-      ...(bill.products || []).map((p) => [p.productName, p.variantSize || '—', `${p.quantity}`, `Rs.${p.price.toFixed(2)}`, `Rs.${p.subtotal.toFixed(2)}`]),
+      ...(bill.services || []).map((s) => [s.name, 'Service', `${s.quantity ?? 1}`, `₹${s.price.toFixed(2)}`, `₹${s.subtotal.toFixed(2)}`]),
+      ...(bill.products || []).map((p) => [p.productName, p.variantSize || '—', `${p.quantity}`, `₹${p.price.toFixed(2)}`, `₹${p.subtotal.toFixed(2)}`]),
     ];
 
     autoTable(doc, {
@@ -217,9 +217,9 @@ const Bills = () => {
     const boxX = 128, boxW = 68;
     let ty = y + 4;
     const totalsData = [
-      ['Subtotal', `Rs.${bill.subtotal?.toFixed(2)}`, false],
-      ...(bill.discount > 0 ? [['Discount', `-Rs.${bill.discount?.toFixed(2)}`, false]] : []),
-      ...(bill.tax > 0      ? [[`Tax (${bill.taxPercent}%)`, `+Rs.${bill.tax?.toFixed(2)}`, false]] : []),
+      ['Subtotal', `₹${bill.subtotal?.toFixed(2)}`, false],
+      ...(bill.discount > 0 ? [['Discount', `-₹${bill.discount?.toFixed(2)}`, false]] : []),
+      ...(bill.tax > 0      ? [[`Tax (${bill.taxPercent}%)`, `+₹${bill.tax?.toFixed(2)}`, false]] : []),
     ];
     const rowH = 6;
     const totalBoxH = totalsData.length * rowH + rowH + 3;
@@ -246,7 +246,7 @@ const Bills = () => {
     doc.setFontSize(8.5);
     doc.setTextColor(255, 255, 255);
     doc.text('TOTAL', boxX + 4, ty + 0.5);
-    doc.text(`Rs.${bill.total?.toFixed(2)}`, boxX + boxW - 3, ty + 0.5, { align: 'right' });
+    doc.text(`₹${bill.total?.toFixed(2)}`, boxX + boxW - 3, ty + 0.5, { align: 'right' });
     ty += rowH + 4;
 
     return ty;
@@ -269,7 +269,7 @@ const Bills = () => {
       b.customerName || '—',
       new Date(b.createdAt).toLocaleDateString('en-IN'),
       (b.paymentMethod || 'cash').toUpperCase(),
-      `Rs.${b.total?.toFixed(2)}`,
+      `₹${b.total?.toFixed(2)}`,
       b.status?.toUpperCase(),
     ]);
 
@@ -318,7 +318,7 @@ const Bills = () => {
     doc.setFontSize(9);
     doc.setTextColor(255, 255, 255);
     doc.text('Grand Total', 152, gy + 1.5);
-    doc.text(`Rs.${grandTotal.toFixed(2)}`, 193, gy + 1.5, { align: 'right' });
+    doc.text(`₹${grandTotal.toFixed(2)}`, 193, gy + 1.5, { align: 'right' });
     gy += 14;
 
     // ── Bill Details heading ────────────────────────────────────────────────

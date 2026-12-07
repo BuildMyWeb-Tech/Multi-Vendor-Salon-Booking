@@ -1,4 +1,5 @@
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
+import WhatsAppSession from '../models/WhatsAppSession.js';
 import broadcastModel from '../models/broadcastModel.js';
 import MessageOutbox from '../models/MessageOutbox.js';
 import userModel from '../models/userModel.js';
@@ -100,6 +101,37 @@ export const disconnectWhatsApp = async (req, res) => {
     }
 
     res.json({ success: true, message: isWorkerAlive ? 'Disconnect request sent.' : 'Connection reset.' });
+  } catch (error) {
+    res.json({ success: false, message: error.message });
+  }
+};
+
+// ── POST /api/salon-admin/whatsapp/force-reset ───────────────────────────────
+// Clears the saved session and resets state to DISCONNECTED.
+// Use when stuck in RECONNECTING and normal disconnect doesn't help.
+export const forceResetWhatsApp = async (req, res) => {
+  try {
+    const { shopId } = req.salonAdmin;
+    // Delete the encrypted session so the next connect gets a fresh QR
+    await WhatsAppSession.deleteOne({ shopId });
+    await WhatsAppAccount.findOneAndUpdate(
+      { shopId },
+      {
+        $set: {
+          connectionState: 'DISCONNECTED',
+          status: 'disconnected',
+          qrDataUri: null,
+          qrGeneratedAt: null,
+          lastError: null,
+          disconnectRequestedAt: new Date(),
+          lastDisconnectedAt: new Date(),
+          reconnectAttempts: 0,
+          workerInstanceId: null,
+        },
+      },
+      { upsert: true }
+    );
+    res.json({ success: true, message: 'Session cleared. Click Connect WhatsApp to get a fresh QR code.' });
   } catch (error) {
     res.json({ success: false, message: error.message });
   }

@@ -51,23 +51,25 @@ const formatDisplayDate = (slotDate, slotTime) => {
 const registerUser = async (req, res) => {
   try {
     const { name, email, password, phone, shopId } = req.body;
-    if (!name || !email || !password || !phone)
-      return res.json({ success: false, message: 'Missing Details' });
-    if (!validator.isEmail(email))
-      return res.json({ success: false, message: 'Please enter a valid email' });
+    // phone + password are always required; email is optional
+    if (!name || !phone || !password)
+      return res.json({ success: false, message: 'Name, mobile number and password are required' });
     const normalizedPhone = normalizeIndianPhone(phone);
     if (!normalizedPhone)
       return res.json({ success: false, message: 'Please enter a valid 10-digit mobile number' });
     if (password.length < 8)
-      return res.json({ success: false, message: 'Please enter a strong password' });
+      return res.json({ success: false, message: 'Password must be at least 8 characters' });
+    if (email && !validator.isEmail(email))
+      return res.json({ success: false, message: 'Please enter a valid email' });
+
     const tenantId = shopId || 'SHOP001';
-    if (await userModel.findOne({ email, shopId: tenantId }))
+    if (email && await userModel.findOne({ email, shopId: tenantId }))
       return res.json({ success: false, message: 'User already exists with this email' });
     if (await userModel.findOne({ phone: normalizedPhone, shopId: tenantId }))
-      return res.json({ success: false, message: 'Phone number already registered at this salon' });
+      return res.json({ success: false, message: 'Mobile number already registered at this salon' });
 
     const hashedPassword = await bcrypt.hash(password, await bcrypt.genSalt(10));
-    const userDoc = { name, email, password: hashedPassword, phone: normalizedPhone, shopId: tenantId };
+    const userDoc = { name, email: email || '', password: hashedPassword, phone: normalizedPhone, shopId: tenantId };
     const user = await new userModel(userDoc).save();
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
     res.json({ success: true, token });
@@ -79,11 +81,23 @@ const registerUser = async (req, res) => {
 
 const loginUser = async (req, res) => {
   try {
-    const { email, password, shopId } = req.body;
+    const { email, phone, password, shopId } = req.body;
     const tenantId = shopId || 'SHOP001';
-    // Always scope login to the current salon — same email in another salon must NOT match
-    const user = await userModel.findOne({ email, shopId: tenantId });
+
+    // Support login by mobile number OR email — mobile takes priority
+    let user = null;
+    if (phone) {
+      const normalizedPhone = normalizeIndianPhone(phone);
+      if (normalizedPhone) {
+        user = await userModel.findOne({ phone: normalizedPhone, shopId: tenantId });
+      }
+    }
+    if (!user && email) {
+      user = await userModel.findOne({ email, shopId: tenantId });
+    }
+
     if (!user) return res.json({ success: false, message: 'User does not exist' });
+    if (!user.password) return res.json({ success: false, message: 'Please use your original sign-in method' });
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) return res.json({ success: false, message: 'Invalid credentials' });
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET);
@@ -445,6 +459,8 @@ export const bookAppointment = async (req, res) => {
       paymentVerified,
       shopId: docData.shopId || 'SHOP001',
       date: Date.now(),
+      // 4-digit OTP for admin to verify completion
+      completionOtp: String(Math.floor(1000 + Math.random() * 9000)),
     }).save();
 
     // Mark slot booked in doctor's map
@@ -489,7 +505,7 @@ export const bookAppointment = async (req, res) => {
     emitToShop(docData.shopId || 'SHOP001', { ...adminNotifBook.toObject() });
 
     console.log('✅ Appointment booked:', newAppointment._id.toString());
-    res.json({ success: true, message: 'Appointment Booked Successfully' });
+    res.json({ success: true, message: 'Appointment Booked Successfully', completionOtp: newAppointment.completionOtp });
   } catch (error) {
     console.error('❌ bookAppointment error:', error.message);
     // E11000 = duplicate key — slot was booked by someone else between the check and save

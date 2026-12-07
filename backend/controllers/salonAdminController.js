@@ -262,15 +262,32 @@ export const cancelSalonAppointment = async (req, res) => {
 // ── POST /api/salon-admin/mark-appointment-completed ─────────────────────────
 export const markSalonAppointmentCompleted = async (req, res) => {
   try {
-    const { appointmentId } = req.body;
+    const { appointmentId, otp } = req.body;
     const { shopId } = req.salonAdmin;
 
     const appointment = await appointmentModel.findOne({ _id: appointmentId, shopId });
     if (!appointment) {
       return res.status(403).json({ success: false, message: 'Appointment not found or access denied.' });
     }
+    if (appointment.cancelled) {
+      return res.json({ success: false, message: 'Cannot complete a cancelled appointment.' });
+    }
+    if (appointment.isCompleted) {
+      return res.json({ success: false, message: 'Appointment is already completed.' });
+    }
+
+    // OTP verification — only required when the appointment has an OTP set
+    if (appointment.completionOtp) {
+      if (!otp) {
+        return res.json({ success: false, message: 'Please enter the customer\'s 4-digit OTP to complete this appointment.' });
+      }
+      if (String(otp).trim() !== String(appointment.completionOtp)) {
+        return res.json({ success: false, message: 'Incorrect OTP. Please ask the customer for the correct code.' });
+      }
+    }
 
     appointment.isCompleted = true;
+    appointment.completionOtp = null; // invalidate after use
     await appointment.save();
 
     res.json({ success: true, message: 'Appointment marked as completed.' });

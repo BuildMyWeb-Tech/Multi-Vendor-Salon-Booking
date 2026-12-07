@@ -118,6 +118,9 @@ const appointmentSchema = new mongoose.Schema(
     // ✅ Prevents duplicate 30-day WhatsApp follow-up messages
     followUpSent: { type: Boolean, default: false },
 
+    // ✅ 4-digit OTP for appointment completion verification by admin
+    completionOtp: { type: String, default: null },
+
     // ✅ Human-readable cancellation reason shown to the user
     cancellationReason: { type: String, default: null },
 

@@ -5,7 +5,7 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import {
   Smartphone, Wifi, WifiOff, RefreshCw, LogOut, CheckCircle2,
-  Loader2, QrCode,
+  Loader2, QrCode, AlertTriangle,
 } from 'lucide-react';
 
 const STATE_LABELS = {
@@ -124,6 +124,28 @@ export default function WhatsAppConnect() {
     }
   };
 
+  const handleForceReset = async () => {
+    if (!window.confirm('This will delete the saved WhatsApp session and reset the connection. You will need to scan a fresh QR code. Continue?')) return;
+    setActionLoading(true);
+    try {
+      const { data } = await axios.post(
+        `${backendUrl}/api/salon-admin/whatsapp/force-reset`,
+        {},
+        { headers: { satoken: saAdminToken } }
+      );
+      if (data.success) {
+        toast.success(data.message);
+        await fetchStatus();
+      } else {
+        toast.error(data.message);
+      }
+    } catch {
+      toast.error('Failed to reset.');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -228,15 +250,26 @@ export default function WhatsAppConnect() {
       {/* Worker dead — stuck in RECONNECTING with no heartbeat */}
       {!isQrRequired && !isConnected && state === 'RECONNECTING' && !status?.isWorkerAlive && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-          <p className="text-sm font-semibold text-amber-800 mb-1">Worker not responding</p>
+          <div className="flex items-start gap-2 mb-2">
+            <AlertTriangle size={16} className="text-amber-600 flex-shrink-0 mt-0.5" />
+            <p className="text-sm font-semibold text-amber-800">Worker not responding</p>
+          </div>
           <p className="text-xs text-amber-700 mb-3">
             The WhatsApp service hasn't sent a heartbeat recently. The backend
-            may have restarted and lost the session. Click <strong>Disconnect</strong> above
-            to reset, then <strong>Connect WhatsApp</strong> again to get a fresh QR code.
+            may have restarted and lost the session. Use <strong>Force Reset</strong> to
+            clear the stale state, then click <strong>Connect WhatsApp</strong> for a fresh QR code.
           </p>
-          <p className="text-xs text-amber-600">
-            If this keeps happening, make sure <code>WHATSAPP_SESSION_ENCRYPTION_KEY</code> is
-            set in your Render environment variables.
+          <button
+            onClick={handleForceReset}
+            disabled={actionLoading}
+            className="flex items-center gap-2 bg-amber-600 text-white px-4 py-2 rounded-xl text-sm font-medium hover:bg-amber-700 disabled:opacity-50 transition-colors"
+          >
+            {actionLoading ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+            Force Reset & Get New QR
+          </button>
+          <p className="text-xs text-amber-600 mt-3">
+            Make sure <code className="bg-amber-100 px-1 rounded">WHATSAPP_SESSION_ENCRYPTION_KEY</code> is
+            set in your hosting environment variables.
           </p>
         </div>
       )}
