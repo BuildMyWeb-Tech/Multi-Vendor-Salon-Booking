@@ -54,7 +54,7 @@ const userSchema = new mongoose.Schema(
 
 // Tenant-scoped uniqueness: same email/phone may exist across different salons
 // email index is sparse — multiple users with blank email are allowed
-userSchema.index({ email: 1, shopId: 1 }, { unique: true, sparse: true, partialFilterExpression: { email: { $gt: '' } } });
+userSchema.index({ email: 1, shopId: 1 }, { unique: true, partialFilterExpression: { email: { $gt: '' } } });
 userSchema.index({ phone: 1, shopId: 1 }, { unique: true });
 
 const userModel = mongoose.models.user || mongoose.model('user', userSchema);

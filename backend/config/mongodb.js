@@ -15,6 +15,12 @@ const migrateUserIndexes = async () => {
             await collection.dropIndex('email_1');
             console.log('[DB] Dropped legacy global email_1 unique index on users');
         }
+        // Drop old bad compound index (had both sparse+partialFilterExpression)
+        const badCompound = indexes.find((idx) => idx.name === 'email_1_shopId_1');
+        if (badCompound) {
+            await collection.dropIndex('email_1_shopId_1');
+            console.log('[DB] Dropped old email_1_shopId_1 index to recreate correctly');
+        }
         // Ensure Mongoose syncs new compound indexes
         const userModel = mongoose.models.user;
         if (userModel) await userModel.syncIndexes();
