@@ -259,11 +259,13 @@ const MyProfile = () => {
                 />
               ) : (
                 <p className="text-gray-800">
-                  {userData.dob ? new Date(userData.dob).toLocaleDateString('en-US', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
-                  }) : "Not specified"}
+                  {userData.dob && userData.dob !== 'Not Selected' && !isNaN(new Date(userData.dob))
+                    ? new Date(userData.dob).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                      })
+                    : "Not specified"}
                 </p>
               )}
             </div>

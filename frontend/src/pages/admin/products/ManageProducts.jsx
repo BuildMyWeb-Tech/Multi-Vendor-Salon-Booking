@@ -85,8 +85,8 @@ const ManageProducts = () => {
   };
 
   const inputCls = 'w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 bg-white';
-  const categories = [...new Set(products.map((p) => p.category).filter(Boolean))];
-  const totalVariants = products.reduce((s, p) => s + p.variants.length, 0);
+  const categories = loading ? null : [...new Set(products.map((p) => p.category).filter(Boolean))];
+  const totalVariants = loading ? null : products.reduce((s, p) => s + p.variants.length, 0);
 
   return (
     <div className="space-y-5">
@@ -98,7 +98,7 @@ const ManageProducts = () => {
           </div>
           <div>
             <h1 className="text-xl font-bold text-gray-800">Manage Products</h1>
-            <p className="text-xs text-gray-400 mt-0.5">{products.length} products · {totalVariants} variants</p>
+            <p className="text-xs text-gray-400 mt-0.5">{loading ? '—' : products.length} products · {loading ? '—' : totalVariants} variants</p>
           </div>
         </div>
         <button
@@ -112,9 +112,9 @@ const ManageProducts = () => {
       {/* Stats row */}
       <div className="grid grid-cols-3 gap-3">
         {[
-          { label: 'Total Products', value: products.length, icon: Package, color: 'bg-blue-50 text-blue-600' },
-          { label: 'Variants', value: totalVariants, icon: Layers, color: 'bg-purple-50 text-purple-600' },
-          { label: 'Categories', value: categories.length, icon: Tag, color: 'bg-amber-50 text-amber-600' },
+          { label: 'Total Products', value: loading ? '—' : products.length, icon: Package, color: 'bg-blue-50 text-blue-600' },
+          { label: 'Variants', value: loading ? '—' : totalVariants, icon: Layers, color: 'bg-purple-50 text-purple-600' },
+          { label: 'Categories', value: loading ? '—' : categories.length, icon: Tag, color: 'bg-amber-50 text-amber-600' },
         ].map(({ label, value, icon: Icon, color }) => (
           <div key={label} className="bg-white rounded-2xl border border-gray-100 p-4 flex items-center gap-3">
             <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${color}`}>
@@ -148,7 +148,7 @@ const ManageProducts = () => {
               onChange={(e) => setCategory(e.target.value)}
             >
               <option value="">All Categories</option>
-              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              {(categories || []).map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
           </div>
         )}

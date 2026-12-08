@@ -966,3 +966,32 @@ export const deleteTax = async (req, res) => {
   } catch (e) { res.json({ success: false, message: e.message }); }
 };
 
+// ── GET /api/salon-admin/payment-settings ─────────────────────────────────────
+export const getPaymentSettings = async (req, res) => {
+  try {
+    const { shopId } = req.salonAdmin;
+    const shop = await shopModel.findOne({ shopId }).select('upiId upiName upiMobileNumber paymentIntegrationEnabled');
+    if (!shop) return res.json({ success: false, message: 'Shop not found' });
+    res.json({ success: true, upiId: shop.upiId, upiName: shop.upiName, upiMobileNumber: shop.upiMobileNumber, paymentIntegrationEnabled: shop.paymentIntegrationEnabled });
+  } catch (e) { res.json({ success: false, message: e.message }); }
+};
+
+// ── PUT /api/salon-admin/payment-settings ─────────────────────────────────────
+export const updatePaymentSettings = async (req, res) => {
+  try {
+    const { shopId } = req.salonAdmin;
+    const { upiId, upiName, upiMobileNumber } = req.body;
+    await shopModel.findOneAndUpdate({ shopId }, { $set: { upiId: upiId || '', upiName: upiName || '', upiMobileNumber: upiMobileNumber || '' } });
+    res.json({ success: true, message: 'Payment settings updated.' });
+  } catch (e) { res.json({ success: false, message: e.message }); }
+};
+
+// ── GET /api/salon-admin/shop-payment-info ─────────────────────────────────────
+export const getShopPaymentInfo = async (req, res) => {
+  try {
+    const { shopId } = req.salonAdmin;
+    const shop = await shopModel.findOne({ shopId }).select('paymentIntegrationEnabled');
+    res.json({ success: true, paymentIntegrationEnabled: shop?.paymentIntegrationEnabled ?? false });
+  } catch (e) { res.json({ success: false, message: e.message }); }
+};
+

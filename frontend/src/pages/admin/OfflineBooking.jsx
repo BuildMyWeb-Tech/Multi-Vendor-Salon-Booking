@@ -32,7 +32,7 @@ const fmt12 = (t) => {
 
 // ── component ─────────────────────────────────────────────────────────────────
 const OfflineBooking = () => {
-  const { saAdminToken, backendUrl, shopInfo, doctors, getAllDoctors } = useContext(SalonAdminContext);
+  const { saAdminToken, backendUrl, shopInfo, doctors, getAllDoctors, loading: contextLoading } = useContext(SalonAdminContext);
   const navigate = useNavigate();
   const { shopSlug } = useParams();
   const headers = { satoken: saAdminToken };
@@ -342,7 +342,9 @@ const OfflineBooking = () => {
           <p className="text-sm font-semibold text-gray-700 flex items-center gap-2">
             <Scissors size={15} className="text-primary" /> Select Stylist
           </p>
-          {doctors.length === 0 ? (
+          {contextLoading ? (
+            <p className="text-sm text-gray-400 py-4 text-center">Loading stylists…</p>
+          ) : doctors.length === 0 ? (
             <p className="text-sm text-gray-400 py-4 text-center">No stylists available.</p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

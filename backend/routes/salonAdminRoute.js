@@ -37,6 +37,7 @@ import {
   getAdminAvailableSlots,
   getAdminAvailableDates,
   getTaxes, createTax, updateTax, deleteTax,
+  getPaymentSettings, updatePaymentSettings, getShopPaymentInfo,
 } from '../controllers/salonAdminController.js';
 import {
   createProduct, getProducts, getProductById, updateProduct, deleteProduct,
@@ -173,6 +174,11 @@ salonAdminRouter.delete('/broadcast/contacts/:phone', authSalonAdmin, deleteSave
 salonAdminRouter.get('/broadcast', authSalonAdmin, getBroadcastHistory);
 salonAdminRouter.get('/broadcast/:id', authSalonAdmin, getBroadcastById);
 salonAdminRouter.post('/broadcast', authSalonAdmin, upload.single('media'), createBroadcast);
+
+// Payment settings
+salonAdminRouter.get('/payment-settings', authSalonAdmin, getPaymentSettings);
+salonAdminRouter.put('/payment-settings', authSalonAdmin, updatePaymentSettings);
+salonAdminRouter.get('/shop-payment-info', authSalonAdmin, getShopPaymentInfo);
 
 // WhatsApp QR connection
 salonAdminRouter.get('/whatsapp/status', authSalonAdmin, getWhatsAppStatus);
