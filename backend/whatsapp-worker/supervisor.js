@@ -101,3 +101,10 @@ export async function stopSupervisor() {
 export function getActiveSalons() {
   return [...activeSalons.keys()];
 }
+
+// Allow controller to trigger immediate salon discovery (e.g. after Connect button click)
+export async function triggerSync() {
+  await syncSalons().catch((err) =>
+    logger.error('error', { op: 'triggerSync', message: String(err) })
+  );
+}

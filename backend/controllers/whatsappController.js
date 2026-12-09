@@ -1,5 +1,8 @@
 import WhatsAppAccount from '../models/WhatsAppAccount.js';
 import WhatsAppSession from '../models/WhatsAppSession.js';
+let _triggerSync = null;
+// Called by server.js after supervisor starts
+export function setSupervisorTrigger(fn) { _triggerSync = fn; }
 import broadcastModel from '../models/broadcastModel.js';
 import MessageOutbox from '../models/MessageOutbox.js';
 import userModel from '../models/userModel.js';
@@ -58,6 +61,8 @@ export const connectWhatsApp = async (req, res) => {
       },
       { upsert: true, new: true }
     );
+    // Trigger immediate supervisor sync so the worker starts without waiting 60s
+    if (_triggerSync) _triggerSync().catch(() => {});
     res.json({ success: true, message: 'Connection requested. QR code will appear within a few seconds.' });
   } catch (error) {
     res.json({ success: false, message: error.message });

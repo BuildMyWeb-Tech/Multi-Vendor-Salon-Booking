@@ -163,8 +163,8 @@ const Billing = () => {
   };
 
 
-  // ── Appointments filter ───────────────────────────────────────────────────────
-  const activeApts = (appointments || []).filter((a) => !a.cancelled && !a.isCompleted);
+  // ── Appointments filter — only OTP-verified (completed) appointments are eligible for billing ──
+  const activeApts = (appointments || []).filter((a) => !a.cancelled && a.isCompleted);
   const filteredApts = aptSearch.length < 1
     ? activeApts
     : activeApts.filter((a) => {
@@ -452,7 +452,7 @@ const Billing = () => {
               {sortedApts.length === 0 ? (
                 <div className="flex flex-col items-center gap-2 py-10 text-gray-400">
                   <Calendar size={28} className="opacity-40" />
-                  <p className="text-xs">No upcoming appointments</p>
+                  <p className="text-xs">No completed appointments — verify OTP in Appointments first</p>
                 </div>
               ) : (
                 sortedApts.map((a) => {

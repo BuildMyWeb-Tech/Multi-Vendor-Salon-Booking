@@ -811,6 +811,17 @@ const MyAppointments = () => {
                           </div>
                         </div>
 
+                        {/* OTP badge — visible for all upcoming (not cancelled, not completed) appointments */}
+                        {!item.cancelled && !item.isCompleted && item.completionOtp && (
+                          <div className="mt-3 flex items-center gap-3 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3">
+                            <div className="flex-1">
+                              <p className="text-xs font-semibold text-blue-500 uppercase tracking-widest mb-0.5">Your Completion OTP</p>
+                              <p className="text-2xl font-black tracking-[0.25em] text-blue-700">{item.completionOtp}</p>
+                            </div>
+                            <p className="text-xs text-blue-500 max-w-[140px] text-right leading-snug">Share with salon staff after service is done</p>
+                          </div>
+                        )}
+
                         {/* Action Buttons */}
                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mt-auto pt-3 border-t border-gray-100">
                           <div className="flex flex-wrap gap-3">

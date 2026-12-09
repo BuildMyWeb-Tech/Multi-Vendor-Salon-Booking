@@ -926,14 +926,15 @@ const AllAppointments = () => {
     setOtpModal({ appointmentId: id, appt });
   }
 
-  const handleOtpSubmit = async () => {
+  const handleOtpSubmit = async (overrideOtp) => {
     if (!otpModal) return;
-    if (otpInput.length !== 4) {
+    const otp = overrideOtp ?? otpInput;
+    if (otp.length !== 4) {
       toast.error('Please enter the 4-digit OTP');
       return;
     }
     setOtpLoading(true);
-    const success = await markAppointmentCompleted(otpModal.appointmentId, otpInput);
+    const success = await markAppointmentCompleted(otpModal.appointmentId, otp);
     setOtpLoading(false);
     if (success) {
       setLocalAppointments(prev =>
@@ -1601,7 +1602,12 @@ const AllAppointments = () => {
               inputMode="numeric"
               maxLength={4}
               value={otpInput}
-              onChange={e => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+              onChange={e => {
+                const val = e.target.value.replace(/\D/g, '').slice(0, 4);
+                setOtpInput(val);
+                if (val.length === 4) setTimeout(() => handleOtpSubmit(val), 50);
+              }}
+              onKeyDown={e => { if (e.key === 'Enter' && otpInput.length === 4) handleOtpSubmit(); }}
               placeholder="_ _ _ _"
               className="w-full text-center text-3xl font-black tracking-[0.5em] border-2 border-gray-200 rounded-xl py-3 mb-4 focus:outline-none focus:border-primary"
               autoFocus

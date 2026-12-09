@@ -138,10 +138,13 @@ httpServer.listen(port, () => {
 });
 
 // ── WHATSAPP WORKER (multi-salon supervisor) ──────────────────────────────────
-// Imports supervisor.js (not index.js) — safe to embed: no extra HTTP server,
-// no second mongoose.connect(), no duplicate signal handlers.
-if (process.env.WHATSAPP_SESSION_ENCRYPTION_KEY) {
-  import('./whatsapp-worker/supervisor.js')
-    .then(({ startSupervisor }) => startSupervisor())
-    .catch((err) => console.error('WhatsApp supervisor failed to start:', err));
-}
+// Derives encryption key from JWT_SECRET — no WHATSAPP_SESSION_ENCRYPTION_KEY needed.
+import('./whatsapp-worker/supervisor.js')
+  .then(async ({ startSupervisor, triggerSync }) => {
+    await startSupervisor();
+    // Wire triggerSync into the WhatsApp controller so Connect button causes immediate discovery
+    const { setSupervisorTrigger } = await import('./controllers/whatsappController.js');
+    setSupervisorTrigger(triggerSync);
+    console.log('✅ WhatsApp supervisor started');
+  })
+  .catch((err) => console.error('WhatsApp supervisor failed to start:', err));
