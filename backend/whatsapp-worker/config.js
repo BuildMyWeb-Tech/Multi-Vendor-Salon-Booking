@@ -1,9 +1,21 @@
 import 'dotenv/config';
+import crypto from 'crypto';
 
 function require_env(name) {
   const val = process.env[name];
   if (!val) throw new Error(`Missing required env var: ${name}`);
   return val;
+}
+
+// Derive a stable 32-byte AES-256 key from JWT_SECRET so no extra env var is needed.
+// If WHATSAPP_SESSION_ENCRYPTION_KEY is explicitly set it takes priority (for key rotation).
+function resolveEncryptionKey() {
+  if (process.env['WHATSAPP_SESSION_ENCRYPTION_KEY']) {
+    return process.env['WHATSAPP_SESSION_ENCRYPTION_KEY'];
+  }
+  const jwtSecret = process.env['JWT_SECRET'];
+  if (!jwtSecret) throw new Error('Missing required env var: JWT_SECRET (used to derive WhatsApp session encryption key)');
+  return crypto.createHash('sha256').update(jwtSecret).digest('hex');
 }
 
 export const config = {
@@ -15,7 +27,7 @@ export const config = {
     id: process.env['WORKER_ID'] || `worker-${process.pid}`,
   },
   session: {
-    encryptionKey: require_env('WHATSAPP_SESSION_ENCRYPTION_KEY'),
+    encryptionKey: resolveEncryptionKey(),
   },
   heartbeat: {
     intervalMs: parseInt(process.env['HEARTBEAT_INTERVAL_MS'] || '30000', 10),
