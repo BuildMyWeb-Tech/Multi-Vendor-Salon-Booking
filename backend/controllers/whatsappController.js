@@ -45,22 +45,48 @@ export const getWhatsAppStatus = async (req, res) => {
 };
 
 // ── POST /api/salon-admin/whatsapp/connect ───────────────────────────────────
-// Sets connectRequestedAt so the worker picks it up and force-starts connection.
-// Does NOT overwrite connectionState — preserves any QR the worker already generated.
+// If stuck in RECONNECTING, clears the stale session so Baileys generates a
+// fresh QR instead of trying to restore expired credentials endlessly.
 export const connectWhatsApp = async (req, res) => {
   try {
     const { shopId } = req.salonAdmin;
-    await WhatsAppAccount.findOneAndUpdate(
-      { shopId },
-      {
-        $set: {
-          connectRequestedAt: new Date(),
-          lastError: null,
-          disconnectRequestedAt: null,
+
+    const existing = await WhatsAppAccount.findOne({ shopId }).lean();
+    const stuckReconnecting = existing?.connectionState === 'RECONNECTING';
+
+    if (stuckReconnecting) {
+      // Clear expired session so the worker starts fresh with a new QR
+      await WhatsAppSession.deleteOne({ shopId });
+      await WhatsAppAccount.findOneAndUpdate(
+        { shopId },
+        {
+          $set: {
+            connectionState: 'DISCONNECTED',
+            status: 'disconnected',
+            qrDataUri: null,
+            qrGeneratedAt: null,
+            lastError: null,
+            reconnectAttempts: 0,
+            connectRequestedAt: new Date(),
+            disconnectRequestedAt: null,
+          },
         },
-      },
-      { upsert: true, new: true }
-    );
+        { upsert: true, new: true }
+      );
+    } else {
+      await WhatsAppAccount.findOneAndUpdate(
+        { shopId },
+        {
+          $set: {
+            connectRequestedAt: new Date(),
+            lastError: null,
+            disconnectRequestedAt: null,
+          },
+        },
+        { upsert: true, new: true }
+      );
+    }
+
     // Trigger immediate supervisor sync so the worker starts without waiting 60s
     if (_triggerSync) _triggerSync().catch(() => {});
     res.json({ success: true, message: 'Connection requested. QR code will appear within a few seconds.' });
