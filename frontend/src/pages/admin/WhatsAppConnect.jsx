@@ -63,21 +63,8 @@ export default function WhatsAppConnect() {
 
   useEffect(() => {
     fetchStatus();
-    // Poll fast (2s) only while transitioning; slow down to 15s when already connected/disconnected
-    const FAST_STATES = new Set(['STARTING', 'AUTHENTICATING', 'QR_REQUIRED', 'RECONNECTING']);
-    const getInterval = (s) => (s && FAST_STATES.has(s.connectionState) ? 2000 : 15000);
-
-    let currentInterval = 2000;
-    pollRef.current = setInterval(() => {
-      fetchStatus();
-      // Re-schedule at the right rate after status updates
-      const next = getInterval(status);
-      if (next !== currentInterval) {
-        clearInterval(pollRef.current);
-        currentInterval = next;
-        pollRef.current = setInterval(fetchStatus, currentInterval);
-      }
-    }, currentInterval);
+    // Always poll every 2s — simple, no stale-closure bugs
+    pollRef.current = setInterval(fetchStatus, 2000);
     return () => clearInterval(pollRef.current);
   }, [fetchStatus]);
 
@@ -268,14 +255,14 @@ export default function WhatsAppConnect() {
             Force Reset & Get New QR
           </button>
           <p className="text-xs text-amber-600 mt-3">
-            Make sure <code className="bg-amber-100 px-1 rounded">WHATSAPP_SESSION_ENCRYPTION_KEY</code> is
-            set in your hosting environment variables.
+            Make sure <code className="bg-amber-100 px-1 rounded">JWT_SECRET</code> is
+            set in your backend environment variables and the server is running.
           </p>
         </div>
       )}
 
-      {/* Waiting for QR */}
-      {!isQrRequired && !isConnected && ['STARTING', 'AUTHENTICATING', 'DISCONNECTED'].includes(state) && (
+      {/* Waiting for QR — only while actively connecting, not in idle DISCONNECTED state */}
+      {!isQrRequired && !isConnected && ['STARTING', 'AUTHENTICATING'].includes(state) && (
         <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-6 text-center">
           <Loader2 size={28} className="text-blue-500 animate-spin mx-auto mb-3" />
           <p className="text-sm font-medium text-blue-700">Waiting for QR code…</p>
