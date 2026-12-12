@@ -43,6 +43,17 @@ connectDB().then(async () => {
   await completePastAppointments();
   startAppointmentCompletionCron();
   startFollowUpCron();
+
+  // Start WhatsApp supervisor AFTER DB is ready (supervisor queries shops collection)
+  try {
+    const { startSupervisor, triggerSync } = await import('./whatsapp-worker/supervisor.js');
+    await startSupervisor();
+    const { setSupervisorTrigger } = await import('./controllers/whatsappController.js');
+    setSupervisorTrigger(triggerSync);
+    console.log('✅ WhatsApp supervisor started');
+  } catch (err) {
+    console.error('WhatsApp supervisor failed to start:', err);
+  }
 });
 
 // ── CLOUDINARY ──────────────────────────────────────────────────────────────
@@ -137,14 +148,3 @@ httpServer.listen(port, () => {
   console.log(`🚀 Server started on PORT: ${port}`);
 });
 
-// ── WHATSAPP WORKER (multi-salon supervisor) ──────────────────────────────────
-// Derives encryption key from JWT_SECRET — no WHATSAPP_SESSION_ENCRYPTION_KEY needed.
-import('./whatsapp-worker/supervisor.js')
-  .then(async ({ startSupervisor, triggerSync }) => {
-    await startSupervisor();
-    // Wire triggerSync into the WhatsApp controller so Connect button causes immediate discovery
-    const { setSupervisorTrigger } = await import('./controllers/whatsappController.js');
-    setSupervisorTrigger(triggerSync);
-    console.log('✅ WhatsApp supervisor started');
-  })
-  .catch((err) => console.error('WhatsApp supervisor failed to start:', err));
