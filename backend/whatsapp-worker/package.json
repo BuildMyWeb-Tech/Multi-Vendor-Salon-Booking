@@ -11,7 +11,6 @@
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.18",
     "dotenv": "^16.4.5",
-    "mongoose": "^8.5.1",
     "qrcode": "^1.5.4",
     "@hapi/boom": "^10.0.1",
     "pino": "^9.3.2"
