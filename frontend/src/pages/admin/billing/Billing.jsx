@@ -318,6 +318,19 @@ const Billing = () => {
         } else {
           toast.success('Bill saved (no printout)');
         }
+        // Send bill summary via WhatsApp if connected
+        const phone = customerPhone.trim();
+        if (phone) {
+          axios.post(`${backendUrl}/api/salon-admin/whatsapp/send-bill`, {
+            phone,
+            customerName: customerName.trim(),
+            billNumber: data.bill.billNumber,
+            services: data.bill.services || [],
+            total: data.bill.total,
+            paymentMethod,
+            shopName: shopInfo?.name,
+          }, { headers: { satoken: saAdminToken } }).catch(() => {});
+        }
         resetCart();
         getAllAppointments();
       } else {

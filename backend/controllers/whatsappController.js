@@ -168,6 +168,50 @@ export const forceResetWhatsApp = async (req, res) => {
   }
 };
 
+// ── POST /api/salon-admin/whatsapp/send-bill ─────────────────────────────────
+// Sends bill summary to customer WhatsApp after bill generation.
+export const sendBillWhatsApp = async (req, res) => {
+  try {
+    const { shopId } = req.salonAdmin;
+
+    const account = await WhatsAppAccount.findOne({ shopId }).lean();
+    if (account?.connectionState !== 'CONNECTED') {
+      return res.json({ success: false, message: 'WhatsApp not connected.' });
+    }
+
+    const { phone, customerName, billNumber, services, total, paymentMethod, shopName } = req.body;
+    if (!phone) return res.json({ success: false, message: 'Phone number required.' });
+
+    const { normalizeIndianPhone } = await import('../utils/phoneUtils.js');
+    const normalized = normalizeIndianPhone(phone);
+    if (!normalized) return res.json({ success: false, message: 'Invalid phone number.' });
+
+    const serviceList = (services || []).map((s) => `• ${s.name} — ₹${s.price}`).join('\n');
+    const message =
+      `🧾 *Bill from ${shopName || 'Salon'}*\n\n` +
+      `Hi ${customerName || 'Customer'},\n\n` +
+      `Your bill has been generated:\n\n` +
+      `${serviceList}\n\n` +
+      `*Total: ₹${total}*\n` +
+      `Payment: ${paymentMethod || 'Cash'}\n` +
+      `Bill No: ${billNumber}\n\n` +
+      `Thank you for visiting! 🙏`;
+
+    await MessageOutbox.create({
+      shopId,
+      recipient: normalized,
+      messageType: 'text',
+      payload: { text: message },
+      status: 'pending',
+      maxAttempts: 3,
+    });
+
+    res.json({ success: true, message: 'Bill sent to customer WhatsApp.' });
+  } catch (error) {
+    res.json({ success: false, message: error.message });
+  }
+};
+
 // ── POST /api/salon-admin/broadcast/qr ──────────────────────────────────────
 // Create a QR broadcast — queues messages to the outbox for the worker to send
 export const createQrBroadcast = async (req, res) => {

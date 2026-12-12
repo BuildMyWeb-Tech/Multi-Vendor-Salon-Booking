@@ -917,11 +917,7 @@ const AllAppointments = () => {
 
   const handleMarkCompleted = (id) => {
     const appt = localAppointments.find(a => a._id === id);
-    if (shopInfo?.serviceBillingEnabled && appt) {
-      navigate(`/${shopInfo.shopSlug || shopInfo.slug}/admin/billing`, { state: { appointmentId: id, appointment: appt } });
-      return;
-    }
-    // Show OTP modal to verify customer OTP before completing
+    // Always verify OTP first regardless of billing setting
     setOtpInput('');
     setOtpModal({ appointmentId: id, appt });
   }
@@ -937,10 +933,17 @@ const AllAppointments = () => {
     const success = await markAppointmentCompleted(otpModal.appointmentId, otp);
     setOtpLoading(false);
     if (success) {
+      const completedAppt = { ...otpModal.appt, isCompleted: true };
       setLocalAppointments(prev =>
-        prev.map(app => app._id === otpModal.appointmentId ? { ...app, isCompleted: true } : app)
+        prev.map(app => app._id === otpModal.appointmentId ? completedAppt : app)
       );
       setOtpModal(null);
+      // Auto-navigate to billing with this appointment pre-linked
+      if (shopInfo?.serviceBillingEnabled) {
+        navigate(`/${shopInfo.shopSlug || shopInfo.slug}/admin/billing`, {
+          state: { appointmentId: completedAppt._id, appointment: completedAppt },
+        });
+      }
     }
   }
 
